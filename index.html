@@ -6,6 +6,8 @@
 <!-- Токен может уйти только на api.github.com: других адресов страница открыть не может. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<!-- Номер версии вписывает publish.ps1: по нему открытая на телефоне страница узнаёт, что вышла новая. -->
+<meta name="edition" content="4c2246cd">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14181d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -42,8 +44,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; touch-action:
 #pick svg { flex: none; }
 .square { width: 52px; height: 52px; flex: none; display: grid; place-items: center; }
 #under { position: fixed; z-index: 1; left: 10px; right: 10px; top: calc(70px + var(--top)); display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
-#send { pointer-events: auto; min-height: 44px; padding: 6px 16px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 650; text-align: left; box-shadow: 0 4px 14px rgba(20,24,29,.25); }
-#send small { display: block; font-size: 12.5px; font-weight: 400; color: #cdd4da; }
+#news { display: grid; gap: 8px; justify-items: start; }
+#send, #renew { pointer-events: auto; min-height: 44px; padding: 6px 16px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 650; text-align: left; box-shadow: 0 4px 14px rgba(20,24,29,.25); }
+#send small, #renew small { display: block; font-size: 12.5px; font-weight: 400; color: #cdd4da; }
 #north { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.88); }
 
 /* Где я */
@@ -154,7 +157,7 @@ dialog header { display: flex; align-items: center; margin-bottom: 12px; }
   </button>
 </div>
 <div id="under">
-  <button id="send" hidden></button>
+  <div id="news"><button id="send" hidden></button><button id="renew" hidden>Вышла новая версия карты<small>Нажмите, чтобы обновить</small></button></div>
   <svg id="north" viewBox="-22 -22 44 44" role="img" aria-label="Стрелка на север"><path id="needle" d="M0-11 5 9 0 5.5-5 9z" fill="#d61428"/><text id="letter" text-anchor="middle" font-size="10" font-weight="700" fill="#14181d" font-family="system-ui, sans-serif">С</text></svg>
 </div>
 <button id="locate" class="float" aria-pressed="false" aria-label="Центрировать на мне">
@@ -451,6 +454,7 @@ function draw() {
   const taken = [];
   drawChunkNames(taken, at);
   drawStreets(taken, left, high, right, low);
+  drawReach(at);
   drawShots(at);
   drawIds(seen, taken, at);
   drawMe(at);
@@ -557,9 +561,10 @@ function drawShots(at) {
     ctx.restore();
   }
 }
-function drawMe(at) {
+/** Круг, внутри которого мы по мнению GPS, и луч взгляда. Они под точками съёмки: снимая, стоишь прямо на своей точке. */
+function drawReach(at) {
   if (!me) return;
-  const [x, y] = at(me.x, me.z), isOld = Date.now() - me.time > 30e3;
+  const [x, y] = at(me.x, me.z);
   ctx.beginPath(); ctx.arc(x, y, Math.max(me.accuracy * view.k, 12), 0, 7);
   ctx.fillStyle = 'rgba(26,115,232,.14)'; ctx.fill(); ctx.strokeStyle = 'rgba(26,115,232,.45)'; ctx.lineWidth = 1; ctx.stroke();
   const way = heading();
@@ -569,6 +574,10 @@ function drawMe(at) {
     glow.addColorStop(0, 'rgba(26,115,232,.75)'); glow.addColorStop(1, 'rgba(26,115,232,0)');
     ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 62, turn - .5, turn + .5); ctx.closePath(); ctx.fillStyle = glow; ctx.fill();
   }
+}
+function drawMe(at) {
+  if (!me) return;
+  const [x, y] = at(me.x, me.z), isOld = Date.now() - me.time > 30e3;
   ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = isOld ? '#7d8790' : COLORS.me; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
 }
 
@@ -620,7 +629,10 @@ function lift(e) {
   tap = null; trail = [];
 }
 canvas.addEventListener('pointerup', lift);
-canvas.addEventListener('click', () => startCompass());   // без взгляда снимок хуже, поэтому разрешение нужно до первого фото
+// Карточка открывается раньше, чем браузер пришлёт click, и он достался бы её кнопке под пальцем. Поэтому после касания его нет.
+// Компас спрашивается здесь же: без взгляда снимок хуже, разрешение нужно до первого фото.
+canvas.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); document.activeElement?.blur(); startCompass(); });
+canvas.addEventListener('click', () => startCompass());
 canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
@@ -813,13 +825,14 @@ function turned(e) {
   const screenTurn = screen.orientation?.angle ?? window.orientation ?? 0;
   if (Number.isFinite(e.webkitCompassHeading)) {
     if (e.webkitCompassAccuracy < 0) return;
-    way = e.webkitCompassHeading + screenTurn;
+    way = lookOfIphone(e, screenTurn);
   } else if (e.absolute && e.alpha !== null) way = lookFrom(e.alpha, e.beta, e.gamma, screenTurn);
   if (way === null) return;
   const angle = (way + DECLINATION) * Math.PI / 180, mix = compass && Date.now() - compass.time < 1000 ? .2 : 1;
   compass = {x: (compass?.x ?? 0) * (1 - mix) + Math.cos(angle) * mix, y: (compass?.y ?? 0) * (1 - mix) + Math.sin(angle) * mix, time: Date.now()};
+  if (poses.at(-1)?.time > compass.time) poses.length = 0;   // часы телефона перевели назад
   if (compass.time - (poses.at(-1)?.time ?? 0) > 90) {
-    poses.push({time: compass.time, way: heading(), tilt: tiltFrom(e.beta, e.gamma)});
+    poses.push({time: compass.time, way: heading(), tilt: tiltFrom(e.beta, e.gamma), raw: [e.webkitCompassHeading, e.alpha, e.beta, e.gamma, screenTurn].map(v => Number.isFinite(v) ? Math.round(v) : null)});
     while (compass.time - poses[0].time > FIX_AGE) poses.shift();
   }
   if (me) redraw();
@@ -832,24 +845,49 @@ function tiltFrom(beta, gamma) {
   return Math.asin(-Math.cos(beta * Math.PI / 180) * Math.cos(gamma * Math.PI / 180)) * 180 / Math.PI;
 }
 /** Как телефон держали в момент снимка. Пока открыта камера, датчики странице могут молчать, поэтому берётся ближайшее по времени
-    из того, что есть, а первого ответа после камеры мы немного ждём. pose_gap_s: на сколько секунд это расходится со снимком. */
+    из того, что есть, а первого ответа после камеры мы немного ждём. pose_gap_s: на сколько секунд это расходится со снимком.
+    sensors: сами датчики, [компас iPhone, alpha, beta, gamma, поворот экрана]: по ним видно, почему взгляд вышел неверным. */
 async function poseOf(file) {
   const back = Date.now(), shot = file.lastModified <= back && back - file.lastModified < 90e3 ? file.lastModified : back;
   const nearest = () => poses.reduce((best, pose) => !best || Math.abs(pose.time - shot) < Math.abs(best.time - shot) ? pose : best, null);
   for (let i = 0; i < 16 && hasCompass && !(Math.abs((nearest()?.time ?? 0) - shot) < 1000) && !(poses.at(-1)?.time >= back); i++) await sleep(50);
   const pose = nearest();
-  if (!pose || Math.abs(pose.time - shot) > FIX_AGE) return {heading_deg: null, tilt_deg: null, pose_gap_s: null};
-  return {heading_deg: pose.way === null ? null : Math.round(pose.way) % 360, tilt_deg: pose.tilt === null ? null : Math.round(pose.tilt), pose_gap_s: round(Math.abs(pose.time - shot) / 1000, 1)};
+  if (!pose || Math.abs(pose.time - shot) > FIX_AGE) return {heading_deg: null, tilt_deg: null, pose_gap_s: null, sensors: null};
+  return {heading_deg: pose.way === null ? null : Math.round(pose.way) % 360, tilt_deg: pose.tilt === null ? null : Math.round(pose.tilt), pose_gap_s: round(Math.abs(pose.time - shot) / 1000, 1), sensors: pose.raw || null};
+}
+let drift = null;                // {x, y}: насколько начало отсчёта alpha у iPhone отстоит от севера
+/** Компас iPhone говорит, куда смотрит верхний край телефона. Если телефон поднят, запрокинут или лежит на боку, этот край смотрит
+    в небо или вбок, и по нему не узнать, куда смотрит камера. А alpha, beta и gamma знают весь поворот телефона, только alpha
+    считается от случайного начала. Поэтому, пока карту читают, один и тот же край сравнивается там и там, и начало известно. */
+function lookOfIphone({webkitCompassHeading: edge, alpha, beta, gamma}, screenTurn) {
+  if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return edge + screenTurn;
+  const [b, c] = [beta, gamma].map(v => v * Math.PI / 180), side = -Math.cos(b) * Math.sin(c), look = -Math.cos(b) * Math.cos(c);
+  if (Number.isFinite(alpha)) {
+    const {east, north} = axesOf(alpha, beta, gamma);
+    if (look < -.35 && Math.hypot(east[1], north[1]) > .5) {
+      const gap = edge * Math.PI / 180 - Math.atan2(east[1], north[1]), mix = drift ? .1 : 1;
+      drift = {x: (drift?.x ?? 0) * (1 - mix) + Math.cos(gap) * mix, y: (drift?.y ?? 0) * (1 - mix) + Math.sin(gap) * mix};
+    }
+    if (drift) return lookFrom(alpha, beta, gamma, screenTurn) + Math.atan2(drift.y, drift.x) * 180 / Math.PI;
+  }
+  return edge + (Math.abs(side) > .7 ? Math.sign(side) * 90 : screenTurn);
+}
+/** Куда на местности смотрят оси телефона (вправо, к верхнему краю, из экрана): доли на восток и на север. */
+function axesOf(alpha, beta, gamma) {
+  const [a, b, c] = [alpha, beta, gamma].map(v => v * Math.PI / 180);
+  return {
+    east: [Math.cos(a) * Math.cos(c) - Math.sin(a) * Math.sin(b) * Math.sin(c), -Math.sin(a) * Math.cos(b), Math.cos(a) * Math.sin(c) + Math.sin(a) * Math.sin(b) * Math.cos(c)],
+    north: [Math.sin(a) * Math.cos(c) + Math.cos(a) * Math.sin(b) * Math.sin(c), Math.cos(a) * Math.cos(b), Math.sin(a) * Math.sin(c) - Math.cos(a) * Math.sin(b) * Math.cos(c)],
+  };
 }
 /** Телефон держат по-разному. Если он поднят, как при съёмке, важно, куда смотрит камера, а если лежит, то куда верх экрана. */
 function lookFrom(alpha, beta, gamma, screenTurn) {
-  const [a, b, c] = [alpha, beta, gamma].map(v => v * Math.PI / 180);
-  const east = [Math.cos(a) * Math.cos(c) - Math.sin(a) * Math.sin(b) * Math.sin(c), -Math.sin(a) * Math.cos(b), Math.cos(a) * Math.sin(c) + Math.sin(a) * Math.sin(b) * Math.cos(c)];
-  const north = [Math.sin(a) * Math.cos(c) + Math.cos(a) * Math.sin(b) * Math.sin(c), Math.cos(a) * Math.cos(b), Math.sin(a) * Math.sin(c) - Math.cos(a) * Math.sin(b) * Math.cos(c)];
+  const {east, north} = axesOf(alpha, beta, gamma);
   let e = -east[2], n = -north[2];
-  if (Math.hypot(e, n) < .6) {
+  if (Math.hypot(e, n) < .3) {     // камера смотрит почти отвесно
     const s = screenTurn * Math.PI / 180;
     e = east[1] * Math.cos(s) + east[0] * Math.sin(s); n = north[1] * Math.cos(s) + north[0] * Math.sin(s);
+    if (Math.cos(beta * Math.PI / 180) * Math.cos(gamma * Math.PI / 180) < 0) { e = -e; n = -n; }   // камера смотрит круто вверх: край экрана запрокинут назад
   }
   return Math.atan2(e, n) * 180 / Math.PI;
 }
@@ -963,9 +1001,12 @@ function placeOf(exif, isCamera) {
 }
 const developing = new Set();
 /** Уменьшает фото и ставит штамп. Снимок уже лежит в очереди таким, каким пришёл: если телефон закроет страницу посреди работы,
-    она закончится в следующий раз. look: снято только что, вот как держали телефон, а место можно спросить у GPS. */
-async function develop(item, look = null) {
+    она закончится в следующий раз. isOwn: фото взяла эта же страница. look: снято только что, вот как
+    держали телефон, а место можно спросить у GPS. */
+async function develop(item, isOwn = false, look = null) {
   if (!item.raw || developing.has(item.key)) return;
+  // Совсем свежий снимок из другой вкладки: она сама вот-вот за него возьмётся, только у неё есть место и взгляд.
+  if (!isOwn && Math.abs(Date.now() - item.key) < 3000) { clearTimeout(retry); retry = setTimeout(flush, 3300); return; }
   developing.add(item.key);
   try {
     // Пока одна вкладка готовит это фото, другая его не трогает.
@@ -1019,10 +1060,10 @@ async function takeFiles(input, isCamera) {
       if (files.length > 1) toast(`Готовлю фото ${i + 1} из ${files.length}…`);
       try {
         const item = {type: 'photo', ...shot, source: file.name, mime: file.type, time: new Date(isCamera ? Date.now() : file.lastModified || Date.now()).toISOString(),
-          ...placeOf(NO_EXIF, isCamera), heading_deg: null, tilt_deg: null, pose_gap_s: null, width: 0, height: 0, name: '', where: '', uploaded: false, error: '', raw: true};
+          ...placeOf(NO_EXIF, isCamera), heading_deg: null, tilt_deg: null, pose_gap_s: null, sensors: null, width: 0, height: 0, name: '', where: '', uploaded: false, error: '', raw: true};
         await keep(item, await file.arrayBuffer());
         refresh();
-        await develop(item, look);
+        await develop(item, true, look);
         kept++; refresh();
         const what = stampText(item.chunk, item.building, item.tag), bytes = await bytesOf(item), picture = bytes && new Blob([bytes], {type: 'image/jpeg'});
         toast(item.isLoose ? `${LOOSE}, пока фото не уйдёт на GitHub`
@@ -1232,8 +1273,8 @@ async function putMeta(id, items) {
     const {sha, doc} = !attempt && remote.time && !remote.meta[id] ? emptyMeta(id) : await readMeta(id);
     for (const item of items) {
       if (item.type === 'done') { if (item.value) doc.done[item.building] = item.time; else delete doc.done[item.building]; continue; }
-      const {building, tag, name: file, time, note, gps, map_xz, heading_deg, tilt_deg, pose_gap_s, width, height, stamp} = item;
-      const record = {file, chunk: id, building, tag, time, note, gps, map_xz, heading_deg, tilt_deg, pose_gap_s, width, height, stamp}, old = doc.photos.findIndex(p => p.file === file);
+      const {building, tag, name: file, time, note, gps, map_xz, heading_deg, tilt_deg, pose_gap_s, sensors, width, height, stamp} = item;
+      const record = {file, chunk: id, building, tag, time, note, gps, map_xz, heading_deg, tilt_deg, pose_gap_s, sensors, width, height, stamp}, old = doc.photos.findIndex(p => p.file === file);
       if (old < 0) doc.photos.push(record); else doc.photos[old] = record;
     }
     try {
@@ -1343,7 +1384,7 @@ async function sync(byHand = false) {
     }));
     if (access === asked) {
       // Отправленное, пока мы читали или чуть раньше, могло в этот список не попасть: у себя мы знаем точнее.
-      for (const id in remote.meta) if (Date.now() - (remote.meta[id].time || 0) < FRESH) meta[id] = remote.meta[id];
+      for (const id in remote.meta) if (remote.meta[id].shots && Date.now() - (remote.meta[id].time || 0) < FRESH) meta[id] = remote.meta[id];
       const files = new Set(list.map(file => file.path).filter(isPhoto));
       for (const [path, time] of fresh) if (Date.now() - time < FRESH) files.add(path); else fresh.delete(path);
       remote = {of: repoName(), files: [...files], meta, time: Date.now()};
@@ -1387,6 +1428,7 @@ function toast(text, picture) {
 }
 function drawQueue() {
   const n = queue.size, button = $('send');
+  $('renew').hidden = !newer;
   button.hidden = !n && !trouble;
   button.replaceChildren(sending || (n ? `Доотправить очередь (${n})` : 'Нет связи с GitHub'));
   const why = [...queue.values()].some(item => item.isLoose && item.type === 'photo') && !isBusy ? LOOSE : sending ? '' : trouble || (n && !isReady() ? 'Сначала настройте GitHub' : '');
@@ -1454,14 +1496,16 @@ $('form').onsubmit = async e => {
 };
 $('sync').onclick = () => isReady() ? sync(true).then(drawWaiting) : answer(access.owner && access.repo ? 'Вставьте токен, он начинается с github_pat_' : 'Заполните Owner и Repo', 'bad');
 $('send').onclick = () => queue.size ? flush(true) : isReady() ? sync(true) : openSettings();
+$('renew').onclick = () => { if (isBusy || [...queue.values()].some(item => item.isLoose)) toast('Сначала должны сохраниться фото'); else update(true); };
 $('pick').onclick = () => { if (data) { drawList(); $('list').showModal(); } };
 $('whole').onclick = () => { $('list').close(); closeCard(); chunk = ''; follow(false); remember(); refresh(); showWhole(); };
 $('card-close').onclick = closeCard;
 $('ready').onclick = async () => {
   const b = buildings.get(building), value = !status(b.id).done;
   // Уже идущую отправку не трогаем: новая отметка просто встанет после неё.
-  if (!sending) for (const item of [...queue.values()]) if (item.type === 'done' && item.building === b.id) await drop(item);
+  const old = sending ? [] : [...queue.values()].filter(item => item.type === 'done' && item.building === b.id);
   await keep({type: 'done', chunk: b.chunk, building: b.id, value, time: new Date().toISOString(), error: ''});
+  for (const item of old) await drop(item);
   refresh(); flush();
 };
 for (const dialog of document.querySelectorAll('dialog')) {
@@ -1485,10 +1529,46 @@ $('stamp').onchange = () => save('photo.stamp', $('stamp').checked);
 $('note').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 // Пока открыта камера, телефон может выгрузить страницу, и снимок до неё не дойдёт. Тогда об этом надо хотя бы сказать.
 const cameraOpen = value => { try { sessionStorage.setItem('photo.camera', value); } catch { /* не страшно */ } };
-$('camera').onclick = () => cameraOpen(Date.now());
-$('camera').oncancel = () => cameraOpen('');
-$('camera').onchange = e => { takeFiles(e.target, true); cameraOpen(''); };
-$('gallery').onchange = e => takeFiles(e.target, false);
+let picking = 0;                 // когда открыли камеру или галерею: пока они открыты, страницу перечитывать нельзя
+$('camera').onclick = () => { picking = Date.now(); cameraOpen(picking); };
+$('camera').oncancel = () => { picking = 0; cameraOpen(''); };
+$('camera').onchange = e => { takeFiles(e.target, true); picking = 0; cameraOpen(''); };
+$('gallery').onclick = () => { picking = Date.now(); };
+$('gallery').oncancel = () => { picking = 0; };
+$('gallery').onchange = e => { takeFiles(e.target, false); picking = 0; };
+
+// --- Новая версия страницы ---------------------------------------------------------------------
+
+/* Страница с иконки живёт в памяти телефона днями и сама не перечитывается. Поэтому при каждом возвращении к ней она смотрит, не
+   лежит ли на сайте другая: сравнивает свой же скрипт и карту с тем, что там сейчас. */
+const myParts = [document.currentScript, ...document.querySelectorAll('style')].map(part => part.textContent);
+const myEdition = document.querySelector('meta[name=edition]').content;
+let myMap = '', newer = '', lookedAt = 0;
+const mark = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text)))].slice(0, 4).map(b => b.toString(16).padStart(2, '0')).join('');
+async function lookForUpdate() {
+  if (!isSecureContext || !myMap || Date.now() - lookedAt < 30e3) return;
+  lookedAt = Date.now();
+  try {
+    const read = async file => { const answer = await fetch(`${file}?t=${Date.now()}`, {cache: 'no-store'}); if (!answer.ok) throw new Error(answer.status); return (await answer.text()).replace(/\r\n?/g, '\n'); };
+    const [page, map] = await Promise.all([read('./'), read('map_data.json')]);
+    // Вместо страницы может прийти что угодно, например вход в чужой Wi-Fi: это не новая версия.
+    if (!page.includes('id="map"') || !page.trimEnd().endsWith('</html>') || !JSON.parse(map).buildings) return;
+    newer = page.includes(`name="edition" content="${myEdition}"`) && myParts.every(part => page.includes(`>${part}</`)) && map === myMap ? '' : await mark(page + map);
+  } catch { return; }   // нет сети: посмотрим в следующий раз
+  if (newer) update(false); else drawQueue();
+}
+/** Перечитывает страницу, но не посреди дела: сама только один раз на версию, иначе по кнопке. */
+function update(byHand) {
+  let tried = '', camera = 0;
+  try { tried = sessionStorage.getItem('photo.version'); camera = Number(sessionStorage.getItem('photo.camera')); } catch { tried = newer; }
+  const isIdle = !isBusy && !sending && !document.querySelector('dialog[open]') && !$('note').value.trim() && !fingers.size && Date.now() - Math.max(camera, picking) > 3600e3;
+  const isSafe = !isBusy && ![...queue.values()].some(item => item.isLoose);   // этих фото нет нигде, кроме открытой страницы
+  if (!isSafe || !byHand && (!isIdle || tried === newer)) { drawQueue(); return; }
+  try { sessionStorage.setItem('photo.version', newer); sessionStorage.setItem('photo.note', $('note').value); } catch { /* тогда просто перечитаем */ }
+  // Старая страница живёт ещё секунду-другую, пока грузится новая. Всё, что начали бы в ней сейчас, пропало бы.
+  toast('Обновляю карту…'); document.body.inert = true; setTimeout(() => { document.body.inert = false; }, 15e3);
+  location.reload();
+}
 
 // --- Запуск ------------------------------------------------------------------------------------
 
@@ -1496,13 +1576,13 @@ addEventListener('resize', resize);
 addEventListener('online', () => { trouble = ''; flush(); sync(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  startGps(); flush();
+  startGps(); flush(); lookForUpdate();
   if (Date.now() - remote.time > 60e3) sync();
 });
 async function start() {
   resize();
   let json;
-  try { json = await (await fetch('map_data.json')).json(); }
+  try { myMap = (await (await fetch('map_data.json')).text()).replace(/\r\n?/g, '\n'); json = JSON.parse(myMap); }
   catch { $('pick-title').textContent = 'Карта не загрузилась'; $('pick-note').textContent = 'Нужен интернет и файл map_data.json'; return; }
   prepare(json);
   const {streets, map, rotation_ccw_deg} = json.meta;
@@ -1510,7 +1590,7 @@ async function start() {
   const north = -rotation_ccw_deg * Math.PI / 180;
   $('needle').setAttribute('transform', `rotate(${-rotation_ccw_deg})`);
   $('letter').setAttribute('x', Math.sin(north) * 16); $('letter').setAttribute('y', -Math.cos(north) * 16 + 3.5);
-  $('version').textContent = `Карта ${map.slice(0, 8)}: ${json.chunks.length} чанков, ${json.buildings.length} строений. Данные: участники OpenStreetMap (ODbL), Overture Maps.`;
+  $('version').textContent = `Страница ${myEdition}. Карта ${map.slice(0, 8)}: ${json.chunks.length} чанков, ${json.buildings.length} строений. Данные: участники OpenStreetMap (ODbL), Overture Maps.`;
   $('grid').append(...json.chunks.map(c => {
     const button = Object.assign(document.createElement('button'), {className: 'id', onclick: () => { $('list').close(); openChunk(c.id); }});
     button.dataset.id = c.id; button.append(c.id, document.createElement('small'));
@@ -1525,13 +1605,16 @@ async function start() {
   // iPhone иногда перезагружает страницу после камеры: возвращаемся к тому же строению.
   if (chunks.has(place.chunk)) { chunk = place.chunk; refresh(); showChunk(chunk); } else { refresh(); showWhole(); }
   if (buildings.has(place.building)) openBuilding(place.building);
+  try { if (building) $('note').value = sessionStorage.getItem('photo.note') || ''; sessionStorage.removeItem('photo.note'); } catch { /* не страшно */ }
   let left = 0;
   try { left = Number(sessionStorage.getItem('photo.camera')); } catch { /* не страшно */ }
-  if (Date.now() - left < 300e3) { cameraOpen(''); setTimeout(() => alert('Телефон перезагрузил страницу, пока была открыта камера. Последнее фото могло не сохраниться, проверьте.'), 700); }
+  if (left) cameraOpen('');
+  if (Date.now() - left < 300e3) { setTimeout(() => alert('Телефон перезагрузил страницу, пока была открыта камера. Последнее фото могло не сохраниться, проверьте.'), 700); }
   startGps();
   startCompass();
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
   await sync(); flush();
+  lookForUpdate();
 }
 start();
 </script>
