@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <!-- Токен может уйти только на api.github.com: других адресов страница открыть не может. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://api.github.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <!-- Номер версии вписывает publish.ps1: по нему открытая на телефоне страница узнаёт, что вышла новая. -->
-<meta name="edition" content="4c2246cd">
+<meta name="edition" content="8daafa3c">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14181d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -31,7 +31,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; touch-action:
 [hidden] { display: none !important; }
 .id { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 
-#map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+#map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 /* Верхняя строка */
 #bar { position: fixed; z-index: 2; left: 10px; right: 10px; top: calc(10px + var(--top)); display: flex; gap: 8px; pointer-events: none; }
@@ -50,10 +50,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; touch-action:
 #north { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.88); }
 
 /* Где я */
-#locate { position: fixed; z-index: 1; right: 10px; bottom: calc(14px + var(--bottom) + var(--card, 0px)); height: 52px; padding: 0 18px 0 14px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; }
+#locate { position: fixed; z-index: 1; right: 10px; bottom: calc(20px + var(--bottom) + var(--card, 0px)); height: 52px; padding: 0 18px 0 14px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; }
 #locate[aria-pressed=true] { color: var(--me); }
+#locate.pinned { background: var(--me); color: #fff; }
 .has-card #locate { width: 52px; padding: 0; justify-content: center; }
 .has-card #locate span { display: none; }
+#movie { position: fixed; z-index: 1; left: 10px; bottom: calc(20px + var(--bottom)); height: 52px; padding: 0 16px 0 13px; display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 650; }
+.has-card #movie { display: none; }
+@media (max-width: 379px) { #locate:not(.pinned) { width: 52px; padding: 0; justify-content: center; } #locate:not(.pinned) span { display: none; } }
 #credit { position: fixed; left: 10px; bottom: calc(4px + var(--bottom)); font-size: 10.5px; color: #59636d; pointer-events: none; }
 .has-card #credit { display: none; }
 
@@ -96,6 +100,29 @@ button { cursor: pointer; border: 0; background: none; padding: 0; touch-action:
 .action:has(:focus-visible) { outline: 3px solid var(--me); outline-offset: 2px; }
 .busy .action { opacity: .5; pointer-events: none; }
 
+/* Съёмка видео */
+#kinds { border: 0; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+#kinds label { position: relative; display: grid; gap: 2px; padding: 11px 14px; border-radius: 12px; background: var(--wash); font-size: 14px; color: var(--soft); }
+#kinds b { font-size: 16px; font-weight: 650; color: var(--ink); }
+#kinds input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; }
+#kinds label:has(:checked) { background: var(--ink); color: #cdd4da; }
+#kinds label:has(:checked) b { color: #fff; }
+#kinds label:has(:focus-visible) { outline: 3px solid var(--me); outline-offset: 2px; }
+#film p { margin: 12px 0; font-size: 14px; color: var(--soft); }
+#cinema { position: fixed; z-index: 20; inset: 0; background: #000; color: #fff; }
+#cinema video { width: 100%; height: 100%; object-fit: contain; display: block; }
+#cinema header { position: absolute; left: 12px; right: 12px; top: calc(12px + var(--top)); display: flex; align-items: center; gap: 10px; }
+#cinema .plate { font-size: 17px; }
+#clock { margin-left: auto; padding: 5px 11px; border-radius: 8px; background: rgba(0,0,0,.65); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#clock.on { background: var(--red); }
+#cinema footer { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px calc(20px + var(--bottom)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; background: linear-gradient(transparent, rgba(0,0,0,.7) 45%); }
+#sense { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+#sense.bad { color: #ffd500; font-weight: 650; }
+#roll { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; }
+#roll::before { content: ""; width: 56px; height: 56px; border-radius: 50%; background: var(--red); transition: border-radius .15s, transform .15s; }
+#roll.on::before { border-radius: 10px; transform: scale(.55); }
+#leave { min-height: 48px; justify-self: start; padding: 0 14px; font-size: 16px; font-weight: 600; }
+
 /* Окна */
 dialog { border: 0; padding: 16px; color: var(--ink); background: var(--paper); border-radius: 20px; width: min(calc(100vw - 20px), 460px); max-height: calc(100dvh - 20px - var(--top) - var(--bottom)); overflow-y: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: rgba(20,24,29,.5); }
@@ -117,6 +144,7 @@ dialog header { display: flex; align-items: center; margin-bottom: 12px; }
 .legend { display: grid; gap: 6px; margin: 12px 0; padding: 0; list-style: none; font-size: 14px; }
 .legend li { display: flex; align-items: center; gap: 9px; }
 .wide { width: 100%; }
+.tip { margin: 0 0 12px; font-size: 14px; color: var(--soft); }
 #settings form { display: grid; gap: 12px; }
 #settings label.name { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 #settings label.name small { font-weight: 400; font-size: 13px; color: var(--soft); }
@@ -132,7 +160,7 @@ dialog header { display: flex; align-items: center; margin-bottom: 12px; }
 #waiting small { display: block; color: #a10d1d; }
 #waiting button { min-height: 44px; padding: 0 10px; color: #a10d1d; font-weight: 600; }
 
-#toast { position: fixed; z-index: 9; left: 50%; bottom: calc(80px + var(--bottom) + var(--card, 0px)); transform: translateX(-50%); width: max-content; max-width: min(calc(100vw - 28px), 460px); padding: 10px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 15px; display: flex; align-items: center; gap: 12px; pointer-events: none; }
+#toast { position: fixed; z-index: 30; left: 50%; bottom: calc(80px + var(--bottom) + var(--card, 0px)); transform: translateX(-50%); width: max-content; max-width: min(calc(100vw - 28px), 460px); padding: 10px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 15px; display: flex; align-items: center; gap: 12px; pointer-events: none; }
 #toast img { width: 72px; max-height: 72px; object-fit: contain; flex: none; border-radius: 4px; }
 @media (max-height: 620px) { #card { gap: 9px; padding-top: 10px; } #tags label { min-height: 40px; } .action { min-height: 48px; } }
 @media (max-height: 500px) and (min-width: 600px) {
@@ -164,6 +192,10 @@ dialog header { display: flex; align-items: center; margin-bottom: 12px; }
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>
   <span>Центрировать на мне</span>
 </button>
+<button id="movie" class="float" aria-haspopup="dialog">
+  <svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="3" width="15" height="14" rx="3"/><path d="m16.5 8.5 7-4v11l-7-4"/></svg>
+  <span>Видео</span>
+</button>
 <div id="credit">© участники OpenStreetMap, Overture Maps</div>
 
 <section id="card" aria-label="Строение" hidden>
@@ -190,9 +222,25 @@ dialog header { display: flex; align-items: center; margin-bottom: 12px; }
   <p class="side" id="side-top"></p>
   <div class="frame"><p class="side tall left" id="side-left"></p><div id="grid"></div><p class="side tall" id="side-right"></p></div>
   <p class="side" id="side-bottom"></p>
-  <ul class="legend"><li><span class="mark"></span>Фото ещё нет</li><li><span class="mark" data-state="1"></span>1–2 фото</li><li><span class="mark" data-state="2"></span>3 фото и больше или отмечено «Готово»</li><li><svg width="16" height="22" viewBox="-8 -29 16 36" aria-hidden="true"><path d="M-1.6 0v-17H-6L0-27l6 10H1.6V0z"/><circle r="5.5"/></svg>Отсюда снято, стрелка: куда смотрела камера</li></ul>
+  <ul class="legend"><li><span class="mark"></span>Фото ещё нет</li><li><span class="mark" data-state="1"></span>1–2 фото</li><li><span class="mark" data-state="2"></span>3 фото и больше или отмечено «Готово»</li><li><svg width="16" height="22" viewBox="-8 -29 16 36" aria-hidden="true"><path d="M-1.6 0v-17H-6L0-27l6 10H1.6V0z"/><circle r="5.5"/></svg>Отсюда снято, стрелка: куда смотрела камера. Линия: путь, пройденный с видео</li></ul>
+  <p class="tip">GPS врёт между домами? Подержите палец на карте там, где стоите.</p>
   <button class="action wide" id="whole">Показать всю карту</button>
 </dialog>
+
+<dialog id="film" aria-labelledby="film-title">
+  <header><h2 id="film-title">Видео без звука</h2><button class="close" data-close aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button></header>
+  <fieldset id="kinds" aria-label="Что снимаем"></fieldset>
+  <input class="field" id="film-note" maxlength="140" placeholder="Что это и где стоит" aria-label="Примечание" autocomplete="off" enterkeyhint="done">
+  <p id="film-place"></p>
+  <button class="action main wide" id="film-go">Открыть камеру</button>
+  <p>Идите медленно, телефон держите ровно. Место и взгляд камеры пишутся сами, четыре раза в секунду. Минута видео это около 45 МБ.</p>
+</dialog>
+
+<div id="cinema" hidden>
+  <video id="screen" playsinline muted autoplay></video>
+  <header><div class="plate id" id="cinema-id"></div><div id="clock" role="timer">0:00</div></header>
+  <footer><p id="sense"></p><button id="leave">Закрыть</button><button id="roll" aria-label="Начать запись"></button></footer>
+</div>
 
 <dialog id="settings" aria-labelledby="settings-title">
   <header><h2 id="settings-title">Настройки GitHub</h2><button class="close" data-close aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button></header>
@@ -337,6 +385,12 @@ function toMap(lat, lon) {
   const {center, metres_per_degree: d, rotation_ccw_deg} = data.meta, turn = rotation_ccw_deg * Math.PI / 180;
   const east = (lon - center.lon) * d.lon, north = (lat - center.lat) * d.lat;
   return {x: east * Math.cos(turn) - north * Math.sin(turn), z: -east * Math.sin(turn) - north * Math.cos(turn)};
+}
+
+/** То же, что CityChunks.to_gps. */
+function toGps(x, z) {
+  const {center, metres_per_degree: d, rotation_ccw_deg} = data.meta, turn = rotation_ccw_deg * Math.PI / 180;
+  return {lat: center.lat + (-x * Math.sin(turn) - z * Math.cos(turn)) / d.lat, lon: center.lon + (x * Math.cos(turn) - z * Math.sin(turn)) / d.lon};
 }
 
 // --- Карта: вид --------------------------------------------------------------------------------
@@ -544,9 +598,14 @@ function drawIds(seen, taken, at) {
 /** Точки, откуда уже снято, и куда смотрела камера. Открыто строение: его точки чёрные, остальные бледные. */
 function drawShots(at) {
   if (view.k < CHUNK_ZOOM) return;
-  const mine = shot => building ? shot.id === building : !chunk || buildings.get(shot.id)?.chunk === chunk;
+  const mine = shot => building ? shot.id === building : !chunk || shot.chunk === chunk;
   for (const shot of [...shots].sort((a, b) => mine(a) - mine(b))) {
     const [x, y] = at(shot.x, shot.z);
+    if (shot.path) {
+      ctx.globalAlpha = mine(shot) ? 1 : .3; ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.beginPath(); shot.path.forEach(([px, pz], i) => { const p = at(px, pz); if (i) ctx.lineTo(...p); else ctx.moveTo(...p); });
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 2.6; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+    }
     if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue;
     ctx.save(); ctx.translate(x, y); ctx.globalAlpha = mine(shot) ? 1 : .3;
     ctx.fillStyle = COLORS.ink; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
@@ -555,17 +614,30 @@ function drawShots(at) {
       ctx.beginPath(); ctx.moveTo(-1.6, 0); ctx.lineTo(-1.6, -17); ctx.lineTo(-6, -17); ctx.lineTo(0, -27); ctx.lineTo(6, -17); ctx.lineTo(1.6, -17); ctx.lineTo(1.6, 0); ctx.closePath();
       ctx.lineWidth = 3.5; ctx.stroke(); ctx.fill(); ctx.restore();
     }
-    ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, 7); ctx.lineWidth = 3.5; ctx.stroke(); ctx.fill();
+    ctx.beginPath(); if (shot.isMovie) ctx.rect(-5.5, -5.5, 11, 11); else ctx.arc(0, 0, 5.5, 0, 7);   // видео квадратом
+    ctx.lineWidth = 3.5; ctx.stroke(); ctx.fill();
     // Белая середина: фото ещё в телефоне, не на GitHub.
     if (!shot.isSent) { ctx.beginPath(); ctx.arc(0, 0, 2.8, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); }
     ctx.restore();
   }
 }
+let dot = null, dotTime = 0;     // {x, z, r}: где точка нарисована. Она догоняет настоящее место плавно
+function easeDot() {
+  const now = performance.now(), r = me.isManual ? 0 : me.accuracy;
+  if (!dot || calm.matches) dot = {x: me.x, z: me.z, r};
+  else {
+    const step = 1 - Math.exp(-Math.min(now - dotTime, 50) / 260);
+    dot.x += (me.x - dot.x) * step; dot.z += (me.z - dot.z) * step; dot.r += (r - dot.r) * step;
+    if (Math.hypot(me.x - dot.x, me.z - dot.z) * view.k > .4 || Math.abs(r - dot.r) * view.k > 1) redraw();
+  }
+  dotTime = now;
+}
 /** Круг, внутри которого мы по мнению GPS, и луч взгляда. Они под точками съёмки: снимая, стоишь прямо на своей точке. */
 function drawReach(at) {
   if (!me) return;
-  const [x, y] = at(me.x, me.z);
-  ctx.beginPath(); ctx.arc(x, y, Math.max(me.accuracy * view.k, 12), 0, 7);
+  easeDot();
+  const [x, y] = at(dot.x, dot.z);
+  ctx.beginPath(); ctx.arc(x, y, Math.max(dot.r * view.k, 12), 0, 7);
   ctx.fillStyle = 'rgba(26,115,232,.14)'; ctx.fill(); ctx.strokeStyle = 'rgba(26,115,232,.45)'; ctx.lineWidth = 1; ctx.stroke();
   const way = heading();
   if (way !== null) {
@@ -577,14 +649,16 @@ function drawReach(at) {
 }
 function drawMe(at) {
   if (!me) return;
-  const [x, y] = at(me.x, me.z), isOld = Date.now() - me.time > 30e3;
+  const [x, y] = at(dot.x, dot.z), isOld = !me.isManual && Date.now() - me.time > 30e3;
   ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = isOld ? '#7d8790' : COLORS.me; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+  if (me.isManual) { ctx.font = `700 13px ${FONT}`; write('Я здесь', x, y + 21, COLORS.me, 4); }
 }
 
 // --- Карта: пальцы -----------------------------------------------------------------------------
 
 const fingers = new Map();
-let tap = null, trail = [];
+let tap = null, trail = [], hold = 0;
+const HOLD = 550;                // столько мс держат палец, чтобы поставить себя вручную
 
 canvas.addEventListener('pointerdown', e => {
   if (e.button > 0) return;
@@ -592,7 +666,8 @@ canvas.addEventListener('pointerdown', e => {
   moving++;
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   tap = fingers.size === 1 ? {x: e.clientX, y: e.clientY, time: performance.now()} : null;
-  trail = [];
+  trail = []; clearTimeout(hold);
+  if (tap && data) hold = setTimeout(() => { if (!tap || fingers.size !== 1) return; const {x, y} = tap; tap = null; pinHere(x, y); }, HOLD);
 });
 canvas.addEventListener('pointermove', e => {
   const old = fingers.get(e.pointerId);
@@ -624,7 +699,7 @@ function zoomAt(mx, mz, sx, sy, k) {
 function lift(e) {
   if (!fingers.delete(e.pointerId) || !data) return;
   if (e.type === 'pointercancel') { tap = null; return; }
-  if (tap && performance.now() - tap.time < 700) press(tap.x, tap.y);
+  if (tap) press(tap.x, tap.y);
   else if (!fingers.size) glide();
   tap = null; trail = [];
 }
@@ -634,6 +709,7 @@ canvas.addEventListener('pointerup', lift);
 canvas.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); document.activeElement?.blur(); startCompass(); });
 canvas.addEventListener('click', () => startCompass());
 canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
   if (!data) return;
@@ -710,7 +786,7 @@ function closeCard() {
 
 /** Сколько фото у строения и какого оно цвета: 0 серое, 1 жёлтое, 2 зелёное. */
 let known = new Map();
-let shots = [];                  // откуда снято: {id строения, x, z, way, isSent}
+let shots = [];                  // откуда снято: {chunk, id строения, x, z, way, isSent, path, isMovie}
 const NOTHING = {sent: 0, waiting: 0, lost: 0, done: false, tags: {}, state: 0};
 const status = id => known.get(id) || NOTHING;
 function count() {
@@ -722,15 +798,15 @@ function count() {
   }
   const there = new Set(remote.files);
   shots = [];
-  const addShot = (id, at, way, isSent) => { if (at) shots.push({id, x: at[0], z: at[1], way, isSent}); else get(id).lost++; };
+  const addShot = (chunk, id, at, way, isSent, path, isMovie) => { if (at) shots.push({chunk, id, x: at[0], z: at[1], way, isSent, path, isMovie}); else get(id).lost++; };
   for (const [name, meta] of Object.entries(remote.meta)) {
     for (const id in meta.done) get(id).done = true;
     // Фото могли удалить на GitHub, а запись о нём осталась: такой точки уже нет.
-    for (const shot of meta.shots || []) if (there.has(`chunks/${name}/${shot.id}/${shot.file}`)) addShot(shot.id, shot.at, shot.way, true);
+    for (const shot of meta.shots || []) if (there.has(`chunks/${name}/${shot.id}/${shot.file}`)) addShot(name, shot.id, shot.at, shot.way, true, shot.path, shot.isMovie);
   }
   for (const item of inOrder()) {
     const one = get(item.building);
-    if (item.type === 'photo') addShot(item.building, item.map_xz, item.heading_deg, item.uploaded);
+    if (item.type !== 'done') addShot(item.chunk, item.building, item.map_xz, item.heading_deg, item.uploaded, pathOf(item.track), !!item.media);
     if (item.type === 'done') one.done = item.value;
     else if (!item.uploaded) { one.waiting++; one.tags[item.tag] = (one.tags[item.tag] || 0) + 1; }
   }
@@ -742,10 +818,10 @@ const progressOf = c => { const all = c.buildings.map(id => status(id).state); r
 function refresh() {
   if (!data) return;
   count();
-  const c = chunks.get(chunk), here = me && chunkAt(me.x, me.z);
+  const c = chunks.get(chunk), here = home;
   $('pick-id').hidden = !c; $('pick-id').textContent = chunk;
   $('pick-title').textContent = c ? `Готово ${progressOf(c).full} из ${c.buildings.length}` : 'Выберите чанк';
-  $('pick-note').textContent = here ? (here === chunk ? 'Вы в этом чанке' : `Вы сейчас в ${here}`) : c ? 'Нажмите на строение' : 'Здесь или прямо на карте';
+  $('pick-note').textContent = here ? (here === chunk ? 'Вы в этом чанке' : `Вы сейчас в ${here}`) + (manual ? ', вручную' : '') : c ? 'Нажмите на строение' : 'Здесь или прямо на карте';
   drawCard(); drawQueue(); redraw();
   if ($('list').open) drawList();
   if ($('settings').open) drawWaiting();
@@ -765,7 +841,7 @@ function drawCard() {
   for (const label of $('tags').children) label.lastElementChild.textContent = one.tags[label.firstElementChild.value] || '';
 }
 function drawList() {
-  const here = me && chunkAt(me.x, me.z);
+  const here = home;
   for (const button of $('grid').children) {
     const c = chunks.get(button.dataset.id), {all, full, some} = progressOf(c);
     button.dataset.state = full === all && all ? 2 : some ? 1 : 0;
@@ -779,25 +855,141 @@ function drawList() {
 
 // --- GPS и компас ------------------------------------------------------------------------------
 
-let me = null;                   // {lat, lon, accuracy, x, z, time, way}
+let me = null;                   // {lat, lon, accuracy, x, z, time, way, isManual}: где мы на самом деле, уже без скачков
 let watch = 0, isFollowing = false, gpsTrouble = '';
 let compass = null;              // {x, y, time}: сглаженное направление
+const GPS = {enableHighAccuracy: true, maximumAge: 0, timeout: 20000};
 
-function startGps() {
+/** Делает из беспокойного GPS спокойное место. Между домами спутники видны через отражения, и отметка прыгает через улицу.
+    Ближние замеры усредняются по точности (фильтр Калмана), а далёкому прыжку верят, только если его подтвердили следующие. */
+class Steady {
+  static PACE = 10;              // м/с: быстрее пешком не бывает, даже с ошибкой GPS
+  static WALK = 2.5;             // м/с: а столько можно пройти, пока страница спала под камерой
+  static GOOD = 20;              // м: такое место уже точное
+  static JUNK = 35;              // м: а такому рядом с точным не верим
+  static OLD = 20;               // с: столько без нового места, и прежнее уже не довод
+  constructor() { this.reset(); }
+  reset() { this.at = null; this.rest = []; this.heard = 0; this.jumped = -Infinity; }
+  /** m: {x, z, accuracy, time, speed, way}. Ответ: first, moved, held (ждём подтверждения), junk (мусор), jump (перенос подтвердился), same (повтор). */
+  take(m) {
+    const {at} = this, gap = (m.time - this.heard) / 1000;
+    if (at && gap <= 0) return 'same';   // тот же замер ещё раз ничего не подтверждает
+    this.heard = m.time;
+    if (!at) return this.seat([m], 'first');
+    const passed = (m.time - at.time) / 1000, far = Math.hypot(m.x - at.x, m.z - at.z);
+    const isJunk = at.accuracy <= Steady.GOOD && m.accuracy > Steady.JUNK || m.accuracy >= at.accuracy * 2;
+    const reach = gap > 2.5 ? Math.max(2 * Steady.PACE, Steady.WALK * gap + m.accuracy) : Steady.PACE * Math.max(1, Math.min(passed, 2)), limit = isJunk ? Math.min(reach, Math.max(8, at.accuracy)) : Math.max(reach, m.accuracy);   // прыжок внутри собственной ошибки замера это шум, его усреднит фильтр
+    if (far > limit) {
+      // Старому месту верим меньше, но место по вышке сотовой связи всё равно хуже него: оно пусть подтверждается.
+      if (passed > Steady.OLD && m.accuracy <= Math.max(Steady.JUNK, at.accuracy * 1.5)) return this.seat([m], 'first');
+      if (m.accuracy <= at.accuracy / 2 && at.accuracy > Steady.GOOD) return this.seat([m], 'jump');
+      const middle = this.rest.length && Steady.mean(this.rest);
+      if (middle && Math.hypot(m.x - middle.x, m.z - middle.z) > Math.max(15, m.accuracy)) this.rest = [];   // прыгнуло ещё куда-то
+      this.rest.push(m);
+      // Телефон сам чувствует, что стоит, или он только что уже прыгал: тогда верим медленнее.
+      const isDoubtful = Number.isFinite(m.speed) && m.speed >= 0 && m.speed < .7 || m.time - this.jumped < 30e3, need = isJunk ? 6 : isDoubtful ? 5 : 3;
+      return this.rest.length < need ? isJunk ? 'junk' : 'held' : this.seat(this.rest, 'jump');
+    }
+    this.rest = [];
+        let {x, z} = at;
+    // Шум тянет то туда, то сюда, а ходьба всё время в одну сторону. lean: куда и насколько тянет в последнее время.
+    const near = Math.max(m.accuracy, 3), lean = {x: at.lean.x * .7 + (m.x - x) / near * .3, z: at.lean.z * .7 + (m.z - z) / near * .3}, pull = Math.hypot(lean.x, lean.z);
+    const dt = Math.min(passed, 30), stir = !Number.isFinite(m.speed) ? 1 + 5 * clamp(pull - .3, 0, 1) : m.speed < .4 ? .5 : 2.5;   // стоим: почти не верим шагам
+    if (m.speed > .7 && Number.isFinite(m.way)) {   // идём: сначала шаг вперёд, иначе точка отставала бы
+      const turn = (m.way - data.meta.rotation_ccw_deg) * Math.PI / 180, step = Math.min(m.speed, 3) * Math.min(dt, 3);
+      x += Math.sin(turn) * step; z -= Math.cos(turn) * step;
+    }
+    // Скорость говорит про эту секунду, а не про ту паузу, пока страница спала: за неё мы могли уйти.
+    const doubt = at.doubt + (gap > 6 ? (Steady.WALK * gap) ** 2 : stir * stir * dt), noise = near ** 2, trust = doubt / (doubt + noise);
+    this.at = {x: x + (m.x - x) * trust, z: z + (m.z - z) * trust, doubt: doubt * (1 - trust), accuracy: at.accuracy + (m.accuracy - at.accuracy) * .4, time: m.time, speed: m.speed, way: m.way, lean};
+    return 'moved';
+  }
+  seat(list, answer) {
+    const last = list.at(-1);
+    if (answer === 'jump' && this.at?.accuracy <= Steady.GOOD) this.jumped = last.time;
+    this.at = {...Steady.mean(list), time: last.time, speed: last.speed, way: last.way, lean: {x: 0, z: 0}}; this.rest = [];
+    return answer;
+  }
+  static mean(list) {
+    let x = 0, z = 0, sum = 0, accuracy = 0;
+    for (const m of list) { const w = 1 / Math.max(m.accuracy, 3) ** 2; x += m.x * w; z += m.z * w; accuracy += m.accuracy * w; sum += w; }
+    return {x: x / sum, z: z / sum, accuracy: accuracy / sum, doubt: 1 / sum};
+  }
+}
+const steady = new Steady();
+let askAgain = 0, jumps = [], isTold = false, heardAt = 0, lateBefore = NaN;
+
+/** isAsking: слежение начинается заново, чтобы телефон прислал свежий замер. Отдельного запроса при работающем слежении можно ждать вечно. */
+function startGps(isAsking = false) {
   if (!navigator.geolocation) { gpsTrouble = 'Этот браузер не знает GPS'; return; }
   if (watch) navigator.geolocation.clearWatch(watch);
-  watch = navigator.geolocation.watchPosition(({coords, timestamp}) => {
-    const wasIn = me && chunkAt(me.x, me.z), wasOld = !me;
-    gpsTrouble = '';
-    // У некоторых телефонов часы GPS врут: время берётся своё, если отметка странная.
-    const time = Math.abs(Date.now() - timestamp) < 600e3 ? timestamp : Date.now();
-    me = {lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, way: coords.speed > .7 ? coords.heading : null, time, ...toMap(coords.latitude, coords.longitude)};
-    if (isFollowing) goToMe(wasOld);
-    if (wasOld || wasIn !== chunkAt(me.x, me.z)) refresh(); else redraw();
-  }, error => {
+  watch = navigator.geolocation.watchPosition(position => { const isAsked = isAsking; isAsking = false; hear(position, isAsked); }, error => {
     gpsTrouble = error.code === 1 ? 'Нет доступа к геолокации. Разрешите её этому сайту в настройках телефона' : 'GPS пока не отвечает. Выйдите на открытое место';
     if (isFollowing && !me) { follow(false); toast(gpsTrouble); }
-  }, {enableHighAccuracy: true, maximumAge: 2000, timeout: 20000});
+  }, GPS);
+}
+/** isAsked: мы сами попросили свежий замер, даже если телефон прислал его со старым временем. */
+function hear({coords, timestamp}, isAsked) {
+  gpsTrouble = ''; clearTimeout(askAgain);
+  const now = Date.now(), late = now - timestamp, isOdd = Math.abs(late) >= 600e3;
+  if (now < heardAt - 1000) steady.reset();   // часы телефона перевели назад
+  heardAt = now;
+  // Замер старше 10 минут: или телефон вспомнил давнее место, или его часы врут. Второе видно по следующему замеру.
+  if (isOdd && !isAsked && !(Math.abs(late - lateBefore) < 5e3)) { lateBefore = late; askAgain = setTimeout(startGps, 1500, false); return; }
+  const time = isOdd ? now : isAsked ? Math.max(timestamp, steady.heard + 1) : timestamp;
+  const did = steady.take({...toMap(coords.latitude, coords.longitude), accuracy: coords.accuracy, time, speed: coords.speed, way: coords.heading});
+  if (did === 'same' && !steady.rest.length) return;
+  if (did === 'held' || did === 'junk' || did === 'same') {
+    // Стоящий на месте телефон может замолчать, и подтвердить прыжок будет некому: переспрашиваем сами.
+    if (did !== 'junk') askAgain = setTimeout(startGps, 1500, true);
+    jumps = [...jumps.filter(t => time - t < 60e3), time];
+    if (jumps.length > 7 && !isTold && !manual && !document.querySelector('dialog[open]')) { isTold = true; toast('GPS скачет между домами. Точнее будет поставить себя самому: подержите палец на карте там, где стоите'); }
+    return;
+  }
+  settle();
+}
+/** Берёт место у GPS или у ручной метки и показывает его. */
+function settle() {
+  if (manual && Date.now() - manual.time > PIN_AGE) { unpin(); toast('Прошло 10 минут: метка «Я здесь вручную» снята, снова показывает GPS'); return; }
+  const at = manual || steady.at, wasNone = !me;
+  if (!at) { me = null; stay(); refresh(); return; }
+  me = {...toGps(at.x, at.z), x: at.x, z: at.z, accuracy: at.accuracy, time: at.time, way: at.speed > .7 ? at.way : null, isManual: !!manual};
+  if (isFollowing) goToMe(wasNone);
+  if (stay() || wasNone) refresh(); else redraw();
+}
+/** Место годится для записи: оно свежее или мы сами его поставили. */
+const isHere = () => !!me && Date.now() - me.time < (me.isManual ? PIN_AGE : FIX_AGE);
+
+let home = '', nextHome = '', nextTime = 0;   // чанк, в котором мы стоим, и тот, куда, похоже, переходим
+/** Чанк меняется, когда мы зашли в него хотя бы на 4 м или стоим в нём 4 секунды: на самой границе надпись не мигает. true: сменился. */
+function stay() {
+  const id = me ? chunkAt(me.x, me.z) : '', now = Date.now();
+  if (id === home) { nextHome = ''; return false; }
+  const c = chunks.get(id || home), {x, z} = me || {}, inside = c && me ? Math.min(x - c.x[0], c.x[1] - x, z - c.z[0], c.z[1] - z) : 0;
+  const isDeep = !me || me.isManual || !home || (id ? inside : -inside) >= 4;
+  if (!isDeep && !(nextHome === id && now - nextTime >= 4000)) {
+    if (nextHome !== id) { nextHome = id; nextTime = now; }
+    return false;
+  }
+  home = id; nextHome = '';
+  return true;
+}
+
+let manual = null;               // {x, z, accuracy, time}: «Я здесь», поставлено пальцем
+const PIN_AGE = 600e3;
+let pinTimer = 0;
+const keepPin = () => { clearTimeout(pinTimer); if (manual) pinTimer = setTimeout(settle, manual.time + PIN_AGE + 500 - Date.now()); try { sessionStorage.setItem('photo.pin', JSON.stringify(manual)); } catch { /* не страшно */ } };
+function pinHere(sx, sy) {
+  const [x, z] = fromScreen(sx, sy);
+  manual = {x, z, accuracy: 0, time: Date.now()}; keepPin();
+  navigator.vibrate?.(30); follow(false); dot = null;
+  settle(); refresh(); drawLocate(); startCompass();
+  toast('Вы здесь: поставлено вручную на 10 минут. Перешли на другое место, поставьте снова или нажмите «Вернуть GPS»');
+}
+function unpin() { manual = null; keepPin(); drawLocate(); settle(); refresh(); }
+function drawLocate() {
+  const text = manual ? 'Вернуть GPS' : 'Центрировать на мне';
+  $('locate').lastElementChild.textContent = text; $('locate').setAttribute('aria-label', text); $('locate').classList.toggle('pinned', !!manual);
 }
 function follow(on) { isFollowing = on; $('locate').setAttribute('aria-pressed', on); }
 function goToMe(closer) {
@@ -812,6 +1004,7 @@ function goToMe(closer) {
 $('locate').onclick = () => {
   isRefused = false; startCompass();
   if (gpsTrouble || !watch) startGps();
+  if (manual) unpin();
   follow(true);
   if (me) goToMe(true); else toast(gpsTrouble || 'Ищу спутники…');
 };
@@ -990,14 +1183,14 @@ async function preparePhoto(original, {source, mime}, stamp) {
   } finally { URL.revokeObjectURL(url); }
 }
 /** После камеры GPS просыпается не сразу: ждём его, но недолго. */
-async function waitForPlace() { for (let i = 0; i < 24 && watch && !gpsTrouble && !(me && Date.now() - me.time < FIX_AGE); i++) await sleep(250); }
+async function waitForPlace() { for (let i = 0; i < 24 && watch && !gpsTrouble && !isHere(); i++) await sleep(250); }
 const round = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
 /** Где снято. С камеры место даёт телефон, а у фото из галереи оно только своё: сейчас мы можем быть уже дома. */
 function placeOf(exif, isCamera) {
-  const isLive = isCamera && me && Date.now() - me.time < FIX_AGE, from = isLive ? me : exif.gps;
+  const isLive = isCamera && isHere(), from = isLive ? me : exif.gps;
   if (!from) return {gps: null, map_xz: null};
   const {x, z} = toMap(from.lat, from.lon);
-  return {gps: {lat: round(from.lat, 7), lon: round(from.lon, 7), accuracy_m: Number.isFinite(from.accuracy) ? round(from.accuracy, 1) : null, source: isLive ? 'phone' : 'exif'}, map_xz: [round(x, 2), round(z, 2)]};
+  return {gps: {lat: round(from.lat, 7), lon: round(from.lon, 7), accuracy_m: Number.isFinite(from.accuracy) && !from.isManual ? round(from.accuracy, 1) : null, source: from.isManual ? 'manual' : isLive ? 'phone' : 'exif'}, map_xz: [round(x, 2), round(z, 2)]};
 }
 const developing = new Set();
 /** Уменьшает фото и ставит штамп. Снимок уже лежит в очереди таким, каким пришёл: если телефон закроет страницу посреди работы,
@@ -1079,6 +1272,142 @@ async function takeFiles(input, isCamera) {
   if (!kept && building === b.id && !$('note').value) $('note').value = note;
   // Не сообщение внизу, а окно: его не сменит следующее «Отправлено».
   alert(`Не получилось взять ${failed.length} из ${files.length}:\n${failed.join('\n')}`);
+}
+
+// --- Видео -------------------------------------------------------------------------------------
+
+/* Снимает сама страница, а не камера телефона: только так вместе с каждой секундой пишется, где мы и куда смотрим. Микрофон не
+   включается вообще. Длинная съёмка режется на части: каждая сразу ложится в память телефона и по силам GitHub. */
+const FILMS = {'Рельеф': 'Склон, лестница, подпорная стена, двор', 'Нет на карте': 'Дом, гараж или забор, которого здесь нет'};
+const FILM_TYPES = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01F', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+const FILM_BITS = 6e6, FILM_MOST = 180e3;
+let filmPart = 20e3;             // мс в одной части
+const film = {isOpen: false, stream: null, recorder: null, began: 0, ended: 0, saving: [], lock: null, isOver: true, where: ''};
+const filmFolder = kind => kind.replace(/\s+/g, '-');
+const filmKind = () => document.querySelector('#kinds :checked').value;
+/** Чанк съёмки. Вышли за край сетки: остаётся последний, в котором были. */
+const filmChunk = () => home || film.where || chunk;
+/** Куда смотрит камера. Только по компасу: в какую сторону мы идём, тут не годится. */
+const cameraWay = () => compass && Date.now() - compass.time < 5000 ? heading() : null;
+
+function drawFilm() {
+  const where = filmChunk(), kinds = Object.keys(FILMS).map(kind => {
+    const start = `chunks/${where}/${filmFolder(kind)}/`, n = remote.files.filter(path => path.startsWith(start)).length + [...queue.values()].filter(item => item.media && !item.uploaded && item.chunk === where && item.building === filmFolder(kind)).length;
+    return `${kind.toLowerCase()} ${n}`;
+  });
+  $('film-place').textContent = !where ? 'GPS вас ещё не нашёл. Выберите чанк на карте.' : `${home ? 'Вы в чанке' : 'Чанк'} ${where}. Здесь уже снято видео: ${kinds.join(', ')}.`;
+}
+$('movie').onclick = () => { drawFilm(); $('film').showModal(); };
+$('film-go').onclick = async () => {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { toast('Этот браузер не умеет записывать видео'); return; }
+  if (!filmChunk()) { toast('Сначала выберите чанк на карте'); return; }
+  startCompass();
+  $('film-go').disabled = true;
+  try {
+    film.stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}}});
+  } catch (error) {
+    toast(error.name === 'NotAllowedError' ? 'Нет доступа к камере. Разрешите её этому сайту в настройках телефона' : 'Камера не открылась. Закройте другие программы с камерой и попробуйте снова');
+    return;
+  } finally { $('film-go').disabled = false; }
+  film.isOpen = true; film.isOver = true; film.where = filmChunk();
+  $('film').close(); $('cinema').hidden = false;
+  $('screen').srcObject = film.stream; $('screen').play().catch(() => {});
+  film.stream.getVideoTracks()[0].onended = loseCamera;
+  // Телефон повернули, и кадр стал другой формы: в одном файле двух форм быть не может, начинается следующая часть.
+  $('screen').onresize = () => { if (film.recorder?.state === 'recording') film.recorder.cut(); };
+  film.lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  drawCinema(); film.tick = setInterval(drawCinema, 250);
+};
+$('roll').onclick = () => { if (film.recorder) stopFilm(); else startFilm(); };
+$('leave').onclick = async () => { await stopFilm(); closeCinema(); };
+async function loseCamera() {
+  if (!film.isOpen) return;
+  await stopFilm(); closeCinema();
+  toast('Телефон закрыл камеру. Откройте её снова');
+}
+function closeCinema() {
+  clearInterval(film.tick); film.lock?.release().catch(() => {}); film.lock = null;
+  for (const track of film.stream?.getTracks() || []) { track.onended = null; track.stop(); }
+  $('screen').srcObject = null; film.stream = null; film.isOpen = false; film.where = ''; $('cinema').hidden = true;
+  refresh(); lookForUpdate();
+}
+const seconds = ms => `${Math.floor(ms / 60e3)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+function drawCinema() {
+  const isOn = !film.isOver, way = cameraWay(), pose = poses.at(-1);
+  $('cinema-id').textContent = `${filmChunk()} | ${filmKind()}`;
+  $('clock').textContent = seconds(isOn ? Date.now() - film.began : 0); $('clock').classList.toggle('on', isOn);
+  $('roll').classList.toggle('on', isOn); $('roll').setAttribute('aria-label', isOn ? 'Остановить запись' : 'Начать запись');
+  const place = !isHere() ? 'место неизвестно' : me.isManual ? 'место вручную' : `место ±${Math.round(me.accuracy)} м`, look = way === null ? 'компас молчит' : `взгляд ${Math.round(way) % 360}°, наклон ${Number.isFinite(pose?.tilt) ? Math.round(pose.tilt) : '?'}°`;
+  $('sense').textContent = `${place}, ${look}`; $('sense').classList.toggle('bad', !isHere() || way === null);
+  if (isOn && Date.now() - film.began >= FILM_MOST) { stopFilm(); toast('Три минуты: запись остановлена и сохранена. Можно начать следующую'); }
+}
+function startFilm() {
+  if (!film.stream || film.recorder || Date.now() - film.ended < 700) return;   // второе касание той же «двойки»
+  if (!filmChunk()) { toast('Сначала выберите чанк на карте'); return; }
+  film.began = Date.now(); film.isOver = false; film.saving = []; film.kept = 0; film.note = $('film-note').value.trim(); film.kind = filmKind();
+  rollPart(); drawCinema();
+}
+/** Одна часть: свой файл и свой маршрут. Когда она кончается, сразу начинается следующая. */
+function rollPart() {
+  const type = FILM_TYPES.find(name => MediaRecorder.isTypeSupported(name));
+  // Не началось: то, что уже снято, сохраняем, а очередь не держим.
+  const fail = () => { film.isOver = true; Promise.all(film.saving).then(() => { film.recorder = null; toast('Телефон не смог продолжить запись. Закройте камеру и откройте снова'); refresh(); flush(); }); };
+  let recorder;
+  try { recorder = new MediaRecorder(film.stream, {...(type && {mimeType: type}), videoBitsPerSecond: FILM_BITS}); } catch { fail(); return; }
+  film.where = filmChunk();
+  const pieces = [], track = [], pose = poses.at(-1), way = cameraWay(), {videoWidth: width, videoHeight: height} = $('screen');
+  let zero = performance.now(), sampler = 0, end = 0, isEnded = false;
+  const show = (value, digits) => Number.isFinite(value) ? String(round(value, digits)) : '-';
+  const sample = () => {
+    const is = isHere(), last = poses.at(-1), isFresh = last && Date.now() - last.time < 5000;
+    track.push([show((performance.now() - zero) / 1000, 2), show(is ? me.x : NaN, 2), show(is ? me.z : NaN, 2), show(is && !me.isManual ? me.accuracy : NaN, 0), show(cameraWay() ?? NaN, 0), show(isFresh ? last.tilt ?? NaN : NaN, 0)].join(' '));
+  };
+  const item = {type: 'film', media: 'video', chunk: film.where, building: filmFolder(film.kind), tag: 'Видео', note: film.note, stamp: false, isCamera: true, source: '', time: new Date().toISOString(),
+    ...placeOf(NO_EXIF, true), heading_deg: way === null ? null : Math.round(way) % 360, tilt_deg: Number.isFinite(pose?.tilt) ? Math.round(pose.tilt) : null, pose_gap_s: 0, sensors: pose?.raw || null, name: '', where: '', uploaded: false, error: '', raw: false};
+  const save = async () => {
+    clearInterval(sampler);
+    const length = ((end || performance.now()) - zero) / 1000, mime = recorder.mimeType || type || 'video/mp4', blob = new Blob(pieces, {type: mime});
+    if (!blob.size || length < .7 && film.kept) return;   // хвостик короче секунды не нужен
+    Object.assign(item, {mime, ext: mime.includes('webm') ? 'webm' : 'mp4', seconds: round(length, 1), track, width, height});
+    film.kept++;
+    if (!await keep(item, await blob.arrayBuffer())) toast(`${LOOSE}, пока видео не уйдёт на GitHub`);
+    item.file_seconds = await lengthOf(blob); await change(item);
+    refresh();
+  };
+  recorder.ondataavailable = e => { if (e.data.size) pieces.push(e.data); };
+  /** Время останавливается по команде: если телефон в этот миг заснёт, ответ придёт уже после пробуждения. */
+  recorder.cut = () => { if (recorder.state === 'inactive') return; end = performance.now(); clearInterval(sampler); recorder.stop(); };
+  let finish;
+  const saved = new Promise(done => { finish = () => { if (isEnded) return; isEnded = true; const kept = save().catch(error => toast(error.message)); if (!film.isOver) rollPart(); kept.then(done); }; });
+  recorder.onstop = finish;
+  recorder.onerror = () => { stopFilm(); setTimeout(finish, 3000); };   // после ошибки «stop» может и не прийти
+  try { recorder.start(); } catch { fail(); return; }
+  film.saving.push(saved); film.recorder = recorder;
+  // Отсчёт от команды: сигнал о начале приходит позже, чем первые кадры, на iPhone и в Chrome по-разному.
+  zero = performance.now(); sample(); sampler = setInterval(sample, 250);
+  film.cut = setTimeout(recorder.cut, filmPart);
+}
+/** Сколько секунд в самом файле. Если меньше, чем шла запись, маршрут сдвинут на разницу. null: телефон не сказал. */
+function lengthOf(blob) {
+  const probe = document.createElement('video'), url = URL.createObjectURL(blob);
+  return new Promise(done => {
+    probe.onloadedmetadata = () => done(Number.isFinite(probe.duration) ? round(probe.duration, 2) : null);
+    probe.onerror = () => done(null); setTimeout(done, 2000, null);
+    probe.muted = true; probe.preload = 'metadata'; probe.src = url;
+  }).finally(() => { probe.removeAttribute('src'); URL.revokeObjectURL(url); });
+}
+/** Останавливает запись и ждёт, пока последняя часть ляжет в память телефона. */
+async function stopFilm() {
+  if (film.isOver) return;
+  film.isOver = true; clearTimeout(film.cut);
+  const {recorder} = film, length = Date.now() - film.began;
+  recorder?.cut();
+  isBusy = true; drawCinema();
+  await Promise.all(film.saving);
+  film.recorder = null; isBusy = false; film.ended = Date.now();
+  if ([...queue.values()].some(item => item.media && item.isLoose)) toast(`${LOOSE}, пока видео не уйдёт на GitHub`);
+  else if (film.kept) { $('film-note').value = ''; toast(`Видео ${seconds(length)} сохранено${film.kept > 1 ? `, частей: ${film.kept}` : ''}. ${isReady() ? 'Отправляю' : 'Осталось настроить GitHub'}`); } else toast('Запись не получилась: телефон ничего не отдал');
+  refresh(); flush();
 }
 
 // --- Очередь в памяти телефона -----------------------------------------------------------------
@@ -1213,7 +1542,10 @@ async function gitSha(bytes) {
 const tagInName = tag => tag.replace(/\s*\/\s*/g, '-');
 const tagOf = name => { const part = name.match(/^[^_]+_[^_]+_(.+)_\d+\.\w+$/)?.[1]; return TAGS.find(tag => tagInName(tag) === part); };
 const folderOf = item => `chunks/${item.chunk}/${item.building}`;
-const isPhoto = path => /^chunks\/[A-F][1-6]\/[^/]+\/[^/]+\.(jpe?g|png|webp|heic)$/i.test(path);
+const isMedia = path => /^chunks\/[A-F][1-6]\/[^/]+\/[^/]+\.(jpe?g|png|webp|heic|mp4|webm|mov)$/i.test(path);
+const isMovie = path => /\.(mp4|webm|mov)$/i.test(path);
+/** «2 фото и 1 видео». */
+const say = (photos, movies) => [photos || !movies ? `${photos} фото` : '', movies ? `${movies} видео` : ''].filter(Boolean).join(' и ');
 function nextName(item) {
   const start = `${item.chunk}_${item.building}_${tagInName(item.tag)}_`, names = remote.files.map(path => path.slice(path.lastIndexOf('/') + 1));
   for (const other of queue.values()) if (other.name) names.push(other.name);
@@ -1234,7 +1566,7 @@ async function putPhoto(item) {
     if (!item.name) { item.name = nextName(item); item.where = repoName(); await change(item); }
     const path = `${folderOf(item)}/${item.name}`;
     try {
-      await api('PUT', fileUrl(path), {message: `${item.chunk} ${item.building}: ${item.tag}`, content, branch: access.branch}, 150);
+      await api('PUT', fileUrl(path), {message: `${item.chunk} ${item.building}: ${item.tag}`, content, branch: access.branch}, 150 + bytes.byteLength / 40e3);   // медленному интернету время по размеру
       return path;
     } catch (error) {
       if (attempt >= 5 || ![409, 422].includes(error.status)) throw error;
@@ -1244,7 +1576,7 @@ async function putPhoto(item) {
       const same = there.find(file => file.name === item.name);
       if (!same) throw error;
       if (same.sha === await gitSha(bytes)) return path;
-      for (const file of there) if (isPhoto(file.path)) addRemote(file.path);
+      for (const file of there) if (isMedia(file.path)) addRemote(file.path);
       item.name = '';
     }
   }
@@ -1263,9 +1595,17 @@ function parseMeta(text, path) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.photos && !Array.isArray(doc.photos)) throw new Trouble(`${path} повреждён, его нужно поправить на GitHub`, 0);
   return {...doc, photos: doc.photos || [], done: doc.done || {}};
 }
+/** Что в каждой строке маршрута видео. Прочерк: телефон этого не знал. */
+const TRACK = 'секунда x z точность_м взгляд_° наклон_°';
+/** Путь для карты: до 16 точек маршрута. */
+function pathOf(track) {
+  if (!Array.isArray(track)) return null;
+  const all = track.map(line => String(line).split(' ').slice(1, 3).map(Number)).filter(p => p.length === 2 && p.every(Number.isFinite)), step = Math.max(1, (all.length - 1) / 15);
+  return all.length > 1 ? Array.from({length: Math.min(16, all.length)}, (_, i) => all[Math.round(i * step)]).filter(Boolean) : null;
+}
 /** Из meta.json: отметки «Готово» и откуда снято. */
-const digest = doc => ({done: doc.done, shots: doc.photos.filter(p => p && typeof p.file === 'string' && typeof p.building === 'string').map(({file, building, map_xz, heading_deg}) =>
-  ({file, id: building, at: Array.isArray(map_xz) && map_xz.length === 2 && map_xz.every(Number.isFinite) ? map_xz : null, way: Number.isFinite(heading_deg) ? heading_deg : null}))});
+const digest = doc => ({v: 2, done: doc.done, shots: doc.photos.filter(p => p && typeof p.file === 'string' && typeof p.building === 'string').map(({file, building, map_xz, heading_deg, track}) =>
+  ({file, id: building, at: Array.isArray(map_xz) && map_xz.length === 2 && map_xz.every(Number.isFinite) ? map_xz : null, way: Number.isFinite(heading_deg) ? heading_deg : null, ...(track && {path: pathOf(track), isMovie: true})}))});
 /** Дописывает в meta.json чанка всё, что для него накопилось, одной записью. */
 async function putMeta(id, items) {
   for (let attempt = 0; ; attempt++) {
@@ -1274,7 +1614,7 @@ async function putMeta(id, items) {
     for (const item of items) {
       if (item.type === 'done') { if (item.value) doc.done[item.building] = item.time; else delete doc.done[item.building]; continue; }
       const {building, tag, name: file, time, note, gps, map_xz, heading_deg, tilt_deg, pose_gap_s, sensors, width, height, stamp} = item;
-      const record = {file, chunk: id, building, tag, time, note, gps, map_xz, heading_deg, tilt_deg, pose_gap_s, sensors, width, height, stamp}, old = doc.photos.findIndex(p => p.file === file);
+      const record = {file, chunk: id, building, tag, time, note, gps, map_xz, heading_deg, tilt_deg, pose_gap_s, sensors, width, height, stamp, ...(item.media && {media: item.media, mime: item.mime, seconds: item.seconds, file_seconds: item.file_seconds ?? null, track_format: TRACK, track: item.track})}, old = doc.photos.findIndex(p => p.file === file);
       if (old < 0) doc.photos.push(record); else doc.photos[old] = record;
     }
     try {
@@ -1294,7 +1634,7 @@ async function putMeta(id, items) {
 let sending = '', again = false, retry = 0, trouble = '', notBefore = 0;
 /** Отправляет очередь. byHand: нажали кнопку, пробуем и то, на чём раньше споткнулись. */
 async function flush(byHand = false) {
-  if (!queue.size) return;
+  if (!queue.size || film.recorder) return;   // во время записи видео телефону не до отправки, она начнётся после
   if (!isReady()) { if (byHand) openSettings(); return; }
   if (sending) { again = true; return; }
   clearTimeout(retry);
@@ -1322,7 +1662,7 @@ async function checkPrivacy() {
   if (!privacy.isPrivate) throw new Trouble('Репозиторий публичный, поэтому фото не отправляются. Сделайте его приватным', 0, {stop: true});
 }
 async function sendAll(byHand) {
-  let stop = null, sent = 0;
+  let stop = null, sent = 0, movies = 0;
   const before = trouble, failed = async (error, items) => { if (error.stop) { stop = error; return; } for (const item of items) { item.error = error.message; await change(item); } };
   await readQueue().catch(() => {});   // без памяти телефона очередь живёт только на этой странице
   for (const item of queue.values()) {
@@ -1336,19 +1676,23 @@ async function sendAll(byHand) {
   while (!stop) {
     again = false;
     for (const item of [...queue.values()]) if (item.raw && !item.error) try { await develop(item); } catch (error) { await failed(error, [item]); toast(error.message); }
-    const photos = [...queue.values()].filter(item => item.type === 'photo' && !item.raw && !item.uploaded && !item.error);
-    for (const [i, item] of photos.entries()) {
-      sending = `Отправляю фото ${i + 1} из ${photos.length}…`; refresh();
-      try { addRemote(await putPhoto(item)); item.uploaded = true; await change(item); sent++; } catch (error) { await failed(error, [item]); }
-      refresh();
-      if (stop) break;
-    }
-    const byChunk = new Map();
-    for (const item of inOrder()) if ((item.uploaded || item.type === 'done') && !item.error) byChunk.set(item.chunk, [...byChunk.get(item.chunk) || [], item]);
-    for (const [id, items] of byChunk) {
-      if (stop) break;
-      sending = `Записываю meta.json чанка ${id}…`; refresh();
-      try { await putMeta(id, items); for (const item of items) await drop(item); } catch (error) { await failed(error, items); }
+    const photos = [...queue.values()].filter(item => item.type !== 'done' && !item.raw && !item.uploaded && !item.error);
+    // Сначала фото и записи о них, потом видео: на слабой сети большой файл не должен держать маленькие.
+    for (const isHeavy of [false, true]) {
+      for (const [i, item] of photos.entries()) {
+        if (stop) break;
+        if (!!item.media !== isHeavy) continue;
+        sending = `Отправляю ${item.media ? 'видео' : 'фото'} ${i + 1} из ${photos.length}…`; refresh();
+        try { addRemote(await putPhoto(item)); item.uploaded = true; await change(item); if (item.media) movies++; else sent++; } catch (error) { await failed(error, [item]); }
+        refresh();
+      }
+      const byChunk = new Map();
+      for (const item of inOrder()) if ((item.uploaded || item.type === 'done') && !item.error) byChunk.set(item.chunk, [...byChunk.get(item.chunk) || [], item]);
+      for (const [id, items] of byChunk) {
+        if (stop) break;
+        sending = `Записываю meta.json чанка ${id}…`; refresh();
+        try { await putMeta(id, items); for (const item of items) await drop(item); } catch (error) { await failed(error, items); }
+      }
     }
     if (!again) break;
   }
@@ -1358,7 +1702,7 @@ async function sendAll(byHand) {
     if (stop.wait && stop.status && stop.status < 500) notBefore = Date.now() + stop.wait * 1000;
     if (byHand || before !== trouble) toast(`${trouble}. Всё цело и лежит в очереди`);
   } else if (queue.size) { trouble = [...queue.values()].find(item => item.error)?.error || ''; if (trouble) toast(trouble); }
-  else if (sent) toast(`Отправлено: ${sent} фото`);
+  else if (sent || movies) toast(`Отправлено: ${say(sent, movies)}`);
 }
 let syncing = false, syncAgain = false;
 const readBefore = new Map();    // уже прочитанные meta.json: номер содержимого -> digest
@@ -1376,7 +1720,7 @@ async function sync(byHand = false) {
     await Promise.all(list.map(async ({path, sha}) => {
       const id = path.match(/^chunks\/([A-F][1-6])\/meta\.json$/)?.[1];
       if (!id) return;
-      if (remote.meta[id]?.sha === sha && remote.meta[id].shots) { meta[id] = remote.meta[id]; return; }
+      if (remote.meta[id]?.sha === sha && remote.meta[id].v === 2) { meta[id] = remote.meta[id]; return; }
       try {
         if (!readBefore.has(sha)) readBefore.set(sha, digest(parseMeta(fromBase64((await api('GET', `${repoUrl()}/git/blobs/${sha}`)).content), path)));
         meta[id] = {sha, ...readBefore.get(sha)};
@@ -1384,8 +1728,8 @@ async function sync(byHand = false) {
     }));
     if (access === asked) {
       // Отправленное, пока мы читали или чуть раньше, могло в этот список не попасть: у себя мы знаем точнее.
-      for (const id in remote.meta) if (remote.meta[id].shots && Date.now() - (remote.meta[id].time || 0) < FRESH) meta[id] = remote.meta[id];
-      const files = new Set(list.map(file => file.path).filter(isPhoto));
+      for (const id in remote.meta) if (remote.meta[id].v === 2 && Date.now() - (remote.meta[id].time || 0) < FRESH) meta[id] = remote.meta[id];
+      const files = new Set(list.map(file => file.path).filter(isMedia));
       for (const [path, time] of fresh) if (Date.now() - time < FRESH) files.add(path); else fresh.delete(path);
       remote = {of: repoName(), files: [...files], meta, time: Date.now()};
       save('photo.remote', remote);
@@ -1431,7 +1775,7 @@ function drawQueue() {
   $('renew').hidden = !newer;
   button.hidden = !n && !trouble;
   button.replaceChildren(sending || (n ? `Доотправить очередь (${n})` : 'Нет связи с GitHub'));
-  const why = [...queue.values()].some(item => item.isLoose && item.type === 'photo') && !isBusy ? LOOSE : sending ? '' : trouble || (n && !isReady() ? 'Сначала настройте GitHub' : '');
+  const why = [...queue.values()].some(item => item.isLoose && item.type !== 'done') && !isBusy ? LOOSE : sending ? '' : trouble || (n && !isReady() ? 'Сначала настройте GitHub' : '');
   if (why) button.append(Object.assign(document.createElement('small'), {textContent: why}));
 }
 function drawWaiting() {
@@ -1442,13 +1786,13 @@ function drawWaiting() {
     if (item.error) text.append(Object.assign(document.createElement('small'), {textContent: item.error}));
     button.textContent = 'Удалить'; button.hidden = !!sending;
     button.onclick = async () => {
-      if (sending || !confirm(item.type === 'photo' && !item.uploaded ? 'Удалить это фото? Оно ещё не отправлено, другой копии может не быть.' : 'Убрать эту запись из очереди?')) return;
+      if (sending || !confirm(item.type !== 'done' && !item.uploaded ? 'Удалить эту съёмку? Она ещё не отправлена, другой копии может не быть.' : 'Убрать эту запись из очереди?')) return;
       await drop(item); refresh();
     };
     row.append(text, button);
     return row;
   }));
-  $('synced').textContent = syncing ? 'Читаю список…' : remote.time ? `В репозитории ${remote.files.length} фото. Проверено ${new Date(remote.time).toLocaleString('ru', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'})}` : 'Список ещё не читали.';
+  $('synced').textContent = syncing ? 'Читаю список…' : remote.time ? `В репозитории ${say(remote.files.filter(path => !isMovie(path)).length, remote.files.filter(isMovie).length)}. Проверено ${new Date(remote.time).toLocaleString('ru', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'})}` : 'Список ещё не читали.';
 }
 function openSettings() {
   for (const name of ['owner', 'repo', 'branch', 'token']) $(name).value = (pending || access)[name] || '';
@@ -1496,7 +1840,7 @@ $('form').onsubmit = async e => {
 };
 $('sync').onclick = () => isReady() ? sync(true).then(drawWaiting) : answer(access.owner && access.repo ? 'Вставьте токен, он начинается с github_pat_' : 'Заполните Owner и Repo', 'bad');
 $('send').onclick = () => queue.size ? flush(true) : isReady() ? sync(true) : openSettings();
-$('renew').onclick = () => { if (isBusy || [...queue.values()].some(item => item.isLoose)) toast('Сначала должны сохраниться фото'); else update(true); };
+$('renew').onclick = () => { if (isBusy || film.isOpen || [...queue.values()].some(item => item.isLoose)) toast('Сначала должны сохраниться фото'); else update(true); };
 $('pick').onclick = () => { if (data) { drawList(); $('list').showModal(); } };
 $('whole').onclick = () => { $('list').close(); closeCard(); chunk = ''; follow(false); remember(); refresh(); showWhole(); };
 $('card-close').onclick = closeCard;
@@ -1523,10 +1867,15 @@ for (const [i, tag] of TAGS.entries()) {
   label.append(input, Object.assign(document.createElement('span'), {textContent: tag}), document.createElement('i'));
   $('tags').append(label);
 }
+for (const [i, [kind, what]] of Object.entries(FILMS).entries()) {
+  const label = document.createElement('label'), input = Object.assign(document.createElement('input'), {type: 'radio', name: 'kind', value: kind, checked: !i});
+  label.append(input, Object.assign(document.createElement('b'), {textContent: kind}), what);
+  $('kinds').append(label);
+}
 const tagNow = () => document.querySelector('#tags :checked').value;
 $('stamp').checked = load('photo.stamp', true);
 $('stamp').onchange = () => save('photo.stamp', $('stamp').checked);
-$('note').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('note').onkeydown = $('film-note').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 // Пока открыта камера, телефон может выгрузить страницу, и снимок до неё не дойдёт. Тогда об этом надо хотя бы сказать.
 const cameraOpen = value => { try { sessionStorage.setItem('photo.camera', value); } catch { /* не страшно */ } };
 let picking = 0;                 // когда открыли камеру или галерею: пока они открыты, страницу перечитывать нельзя
@@ -1561,8 +1910,8 @@ async function lookForUpdate() {
 function update(byHand) {
   let tried = '', camera = 0;
   try { tried = sessionStorage.getItem('photo.version'); camera = Number(sessionStorage.getItem('photo.camera')); } catch { tried = newer; }
-  const isIdle = !isBusy && !sending && !document.querySelector('dialog[open]') && !$('note').value.trim() && !fingers.size && Date.now() - Math.max(camera, picking) > 3600e3;
-  const isSafe = !isBusy && ![...queue.values()].some(item => item.isLoose);   // этих фото нет нигде, кроме открытой страницы
+  const isIdle = !isBusy && !film.isOpen && !sending && !document.querySelector('dialog[open]') && !$('note').value.trim() && !fingers.size && Date.now() - Math.max(camera, picking) > 3600e3;
+  const isSafe = !isBusy && !film.isOpen && ![...queue.values()].some(item => item.isLoose);   // этих фото нет нигде, кроме открытой страницы
   if (!isSafe || !byHand && (!isIdle || tried === newer)) { drawQueue(); return; }
   try { sessionStorage.setItem('photo.version', newer); sessionStorage.setItem('photo.note', $('note').value); } catch { /* тогда просто перечитаем */ }
   // Старая страница живёт ещё секунду-другую, пока грузится новая. Всё, что начали бы в ней сейчас, пропало бы.
@@ -1575,7 +1924,12 @@ function update(byHand) {
 addEventListener('resize', resize);
 addEventListener('online', () => { trouble = ''; flush(); sync(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) { stopFilm(); return; }   // звонок или блокировка: сохраняем то, что успели снять
+  if (film.isOpen) {   // пока нас не было, телефон мог отобрать камеру
+    if (film.stream.getVideoTracks()[0].readyState === 'ended') loseCamera();
+    else navigator.wakeLock?.request('screen').then(lock => { film.lock = lock; }).catch(() => {});
+  }
+  if (manual) settle();
   startGps(); flush(); lookForUpdate();
   if (Date.now() - remote.time > 60e3) sync();
 });
@@ -1610,6 +1964,8 @@ async function start() {
   try { left = Number(sessionStorage.getItem('photo.camera')); } catch { /* не страшно */ }
   if (left) cameraOpen('');
   if (Date.now() - left < 300e3) { setTimeout(() => alert('Телефон перезагрузил страницу, пока была открыта камера. Последнее фото могло не сохраниться, проверьте.'), 700); }
+  try { manual = JSON.parse(sessionStorage.getItem('photo.pin')); } catch { /* метки нет */ }
+  if (manual) { keepPin(); drawLocate(); settle(); }
   startGps();
   startCompass();
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
