@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<!-- Токен может уйти только на api.github.com: других адресов страница открыть не может. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14181d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Съёмка района">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23d61428'/%3E%3Cpath d='M6 11h5l2-3h6l2 3h5v13H6z' fill='%23fff'/%3E%3Ccircle cx='16' cy='17' r='4.5' fill='%23d61428'/%3E%3C/svg%3E">
+<title>Съёмка района</title>
+<style>
+:root {
+  --ink: #14181d; --soft: #56606b; --line: #d5dade; --paper: #ffffff; --wash: #f0f2f4;
+  --red: #d61428; --none: #b4bac1; --some: #ffc928; --full: #3fae63; --me: #1a73e8;
+  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #e4e8e1; color: var(--ink);
+  font: 400 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+button, input, label { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--me); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.id { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+#map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* Верхняя строка */
+#bar { position: fixed; z-index: 2; left: 10px; right: 10px; top: calc(10px + var(--top)); display: flex; gap: 8px; pointer-events: none; }
+#bar > * { pointer-events: auto; }
+.float { background: var(--paper); border-radius: 14px; box-shadow: 0 1px 2px rgba(20,24,29,.2), 0 4px 14px rgba(20,24,29,.14); }
+#pick { flex: 1; min-width: 0; height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 12px; text-align: left; }
+#pick .id { font-size: 24px; color: var(--red); }
+#pick .text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.25; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pick .text b { display: block; font-size: 15px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+#pick svg { flex: none; }
+.square { width: 52px; height: 52px; flex: none; display: grid; place-items: center; }
+#under { position: fixed; z-index: 1; left: 10px; right: 10px; top: calc(70px + var(--top)); display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
+#send { pointer-events: auto; min-height: 44px; padding: 6px 16px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 650; text-align: left; box-shadow: 0 4px 14px rgba(20,24,29,.25); }
+#send small { display: block; font-size: 12.5px; font-weight: 400; color: #cdd4da; }
+#north { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.88); }
+
+/* Где я */
+#locate { position: fixed; z-index: 1; right: 10px; bottom: calc(14px + var(--bottom) + var(--card, 0px)); height: 52px; padding: 0 18px 0 14px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; }
+#locate[aria-pressed=true] { color: var(--me); }
+.has-card #locate { width: 52px; padding: 0; justify-content: center; }
+.has-card #locate span { display: none; }
+#credit { position: fixed; left: 10px; bottom: calc(4px + var(--bottom)); font-size: 10.5px; color: #59636d; pointer-events: none; }
+.has-card #credit { display: none; }
+
+/* Карточка строения */
+#card { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; padding: 14px 14px calc(14px + var(--bottom)); background: var(--paper);
+  border-radius: 20px 20px 0 0; box-shadow: 0 -2px 18px rgba(20,24,29,.2); display: grid; gap: 12px; max-height: 72%; overflow-y: auto; }
+.head { display: flex; align-items: flex-start; gap: 12px; }
+.plate { flex: none; padding: 5px 10px 6px; border-radius: 8px; background: var(--ink); color: #ffd500; font-size: 20px; line-height: 1.2; white-space: nowrap; }
+.about { flex: 1; min-width: 0; font-size: 14px; color: var(--soft); }
+.about b { display: block; font-size: 16px; line-height: 1.25; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+.about b::first-letter { text-transform: uppercase; }
+.close { flex: none; width: 44px; height: 44px; margin: -6px -8px -6px 0; display: grid; place-items: center; border-radius: 50%; }
+.count { display: flex; align-items: center; gap: 10px; }
+.count p { flex: 1; margin: 0; font-size: 15px; display: flex; align-items: center; gap: 9px; }
+.mark { flex: none; width: 16px; height: 16px; border-radius: 4px; background: var(--none); box-shadow: inset 0 0 0 1.5px rgba(20,24,29,.45); }
+.mark[data-state="1"] { background: var(--some); }
+.mark[data-state="2"] { background: var(--full); }
+#ready { min-height: 44px; padding: 0 16px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 650; display: flex; align-items: center; gap: 8px; }
+#ready svg { display: none; }
+#ready[aria-pressed=true] { background: var(--full); box-shadow: inset 0 0 0 1.5px #0f5a2b; }
+#ready[aria-pressed=true] svg { display: block; }
+#tags { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#tags label { position: relative; min-height: 46px; padding: 4px 6px; display: grid; place-items: center; text-align: center; border-radius: 12px; background: var(--wash); font-size: 15px; line-height: 1.15; font-weight: 550; }
+#tags input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; }
+#tags label:has(:checked) { background: var(--ink); color: #fff; }
+#tags label:has(:focus-visible) { outline: 3px solid var(--me); outline-offset: 2px; }
+#tags i { position: absolute; top: -5px; right: -3px; min-width: 21px; padding: 1px 5px; border-radius: 11px; background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); font: 700 12px/1.5 system-ui, sans-serif; }
+#tags i:empty { display: none; }
+.field { width: 100%; height: 46px; padding: 0 12px; border: 1.5px solid #8b949d; border-radius: 12px; background: #fff; font-size: 16px; }
+.field::placeholder { color: #67717b; }
+.switch { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 15px; }
+.switch input { appearance: none; -webkit-appearance: none; flex: none; width: 50px; height: 30px; margin: 0; border-radius: 15px; background: #87909a; position: relative; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch input:checked { background: var(--ink); }
+.switch input:checked::after { transform: translateX(20px); }
+.shoot { display: grid; grid-template-columns: 1.45fr 1fr; gap: 8px; }
+.action { position: relative; min-height: 54px; padding: 0 14px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: 650; box-shadow: inset 0 0 0 1.5px var(--ink); cursor: pointer; text-align: center; }
+.action.main { background: var(--red); color: #fff; box-shadow: none; }
+.action input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.action:has(:focus-visible) { outline: 3px solid var(--me); outline-offset: 2px; }
+.busy .action { opacity: .5; pointer-events: none; }
+
+/* Окна */
+dialog { border: 0; padding: 16px; color: var(--ink); background: var(--paper); border-radius: 20px; width: min(calc(100vw - 20px), 460px); max-height: calc(100dvh - 20px - var(--top) - var(--bottom)); overflow-y: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: rgba(20,24,29,.5); }
+dialog h2 { margin: 0; flex: 1; font-size: 20px; line-height: 1.25; }
+dialog header { display: flex; align-items: center; margin-bottom: 12px; }
+#list { margin-top: calc(10px + var(--top)); }
+.side { margin: 0; text-align: center; font-size: 13px; color: #0a3296; }
+.frame { display: grid; grid-template-columns: 18px 1fr 18px; align-items: center; gap: 4px; }
+.side.tall { writing-mode: vertical-rl; justify-self: center; }
+.side.tall.left { transform: rotate(180deg); }
+#grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 6px 0; }
+#grid button { position: relative; aspect-ratio: 1 / 1.08; border-radius: 9px; background: var(--wash); display: grid; align-content: center; justify-items: center; overflow: hidden; font-size: 17px; }
+#grid button small { font: 500 12px/1.2 system-ui, sans-serif; color: #414b55; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+#grid button::after { content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: var(--share, 0%); background: #2b8f4c; }
+#grid button[data-state="1"] { background: #ffe9a6; }
+#grid button[data-state="2"] { background: #a9e0ba; }
+#grid button[aria-current=true] { box-shadow: inset 0 0 0 3px var(--red); }
+#grid button.here::before { content: ""; position: absolute; right: 5px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--me); box-shadow: 0 0 0 1.5px #fff; }
+.legend { display: grid; gap: 6px; margin: 12px 0; padding: 0; list-style: none; font-size: 14px; }
+.legend li { display: flex; align-items: center; gap: 9px; }
+.wide { width: 100%; }
+#settings form { display: grid; gap: 12px; }
+#settings label.name { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+#settings label.name small { font-weight: 400; font-size: 13px; color: var(--soft); }
+#answer { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--wash); font-size: 15px; white-space: pre-line; }
+#answer[data-kind=good] { background: #d3efdb; }
+#answer[data-kind=bad] { background: #ffdfe0; }
+#settings section { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+#settings h3 { margin: 0 0 8px; font-size: 16px; }
+#settings section p { margin: 0 0 10px; color: var(--soft); }
+#waiting { list-style: none; margin: 0 0 10px; padding: 0; }
+#waiting li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+#waiting span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#waiting small { display: block; color: #a10d1d; }
+#waiting button { min-height: 44px; padding: 0 10px; color: #a10d1d; font-weight: 600; }
+
+#toast { position: fixed; z-index: 9; left: 50%; bottom: calc(80px + var(--bottom) + var(--card, 0px)); transform: translateX(-50%); width: max-content; max-width: min(calc(100vw - 28px), 460px); padding: 10px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 15px; display: flex; align-items: center; gap: 12px; pointer-events: none; }
+#toast img { width: 72px; max-height: 72px; object-fit: contain; flex: none; border-radius: 4px; }
+@media (max-height: 620px) { #card { gap: 9px; padding-top: 10px; } #tags label { min-height: 40px; } .action { min-height: 48px; } }
+@media (max-height: 500px) and (min-width: 600px) {
+  #card { left: auto; width: 380px; margin: 0; max-height: 100%; border-radius: 20px 0 0 0; padding-top: calc(12px + var(--top)); padding-right: calc(14px + env(safe-area-inset-right, 0px)); }
+  .has-card #bar, .has-card #under, .has-card #locate { right: 390px; }
+  .has-card > #toast { left: calc((100% - 380px) / 2); max-width: calc(100vw - 410px); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="map" role="img" aria-label="Карта района: чанки и строения. Список чанков открывается кнопкой сверху"></canvas>
+
+<div id="bar">
+  <button id="pick" class="float" aria-haspopup="dialog">
+    <span class="id" id="pick-id" hidden></span>
+    <span class="text"><b id="pick-title">Загружаю карту…</b><span id="pick-note"></span></span>
+    <svg width="14" height="9" viewBox="0 0 14 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 7 7l5.5-5.5"/></svg>
+  </button>
+  <button id="gear" class="float square" aria-label="Настройки GitHub">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.5-2-3.5-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4L9.6 5A7.7 7.7 0 0 0 7 6.5l-2.4-1-2 3.5 2 1.5a7.7 7.7 0 0 0 0 3l-2 1.5 2 3.5 2.4-1A7.7 7.7 0 0 0 9.6 19l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.5z"/></svg>
+  </button>
+</div>
+<div id="under">
+  <button id="send" hidden></button>
+  <svg id="north" viewBox="-22 -22 44 44" role="img" aria-label="Стрелка на север"><path id="needle" d="M0-11 5 9 0 5.5-5 9z" fill="#d61428"/><text id="letter" text-anchor="middle" font-size="10" font-weight="700" fill="#14181d" font-family="system-ui, sans-serif">С</text></svg>
+</div>
+<button id="locate" class="float" aria-pressed="false" aria-label="Центрировать на мне">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>
+  <span>Центрировать на мне</span>
+</button>
+<div id="credit">© участники OpenStreetMap, Overture Maps</div>
+
+<section id="card" aria-label="Строение" hidden>
+  <div class="head">
+    <div class="plate id" id="card-id"></div>
+    <div class="about"><b id="card-title"></b><span id="card-details"></span></div>
+    <button class="close" id="card-close" aria-label="Закрыть карточку"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button>
+  </div>
+  <div class="count" id="card-count">
+    <p><span class="mark" id="card-mark"></span><span id="card-photos"></span></p>
+    <button id="ready" aria-pressed="false"><svg width="16" height="13" viewBox="0 0 16 13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4 4 8-9"/></svg>Готово</button>
+  </div>
+  <fieldset id="tags" aria-label="Ракурс"></fieldset>
+  <input class="field" id="note" maxlength="140" placeholder="Примечание, если нужно" aria-label="Примечание" autocomplete="off" enterkeyhint="done">
+  <label class="switch" id="stamp-row"><span>Штамп в углу</span><input type="checkbox" role="switch" id="stamp"></label>
+  <div class="shoot" id="shoot">
+    <label class="action main"><input type="file" id="camera" accept="image/*" capture="environment"><svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h5.5l2-3.5h7l2 3.5H24v14H2z"/><circle cx="13" cy="12.5" r="4.2"/></svg>Сфоткать</label>
+    <label class="action"><input type="file" id="gallery" accept="image/*" multiple>Из галереи</label>
+  </div>
+</section>
+
+<dialog id="list" aria-labelledby="list-title">
+  <header><h2 id="list-title">Чанки</h2><button class="close" data-close aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button></header>
+  <p class="side" id="side-top"></p>
+  <div class="frame"><p class="side tall left" id="side-left"></p><div id="grid"></div><p class="side tall" id="side-right"></p></div>
+  <p class="side" id="side-bottom"></p>
+  <ul class="legend"><li><span class="mark"></span>Фото ещё нет</li><li><span class="mark" data-state="1"></span>1–2 фото</li><li><span class="mark" data-state="2"></span>3 фото и больше или отмечено «Готово»</li></ul>
+  <button class="action wide" id="whole">Показать всю карту</button>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <header><h2 id="settings-title">Настройки GitHub</h2><button class="close" data-close aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button></header>
+  <form id="form" novalidate>
+    <label class="name">Owner <small>логин на GitHub</small><input class="field" id="owner" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
+    <label class="name">Repo <small>приватный репозиторий для фото</small><input class="field" id="repo" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="rayon-photos"></label>
+    <label class="name">Branch<input class="field" id="branch" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="main"></label>
+    <label class="name">Fine-Grained PAT <small>токен хранится только в этом телефоне</small><input class="field" id="token" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="github_pat_…"></label>
+    <p id="answer" role="status" hidden></p>
+    <button class="action main" id="check">Проверить связь</button>
+  </form>
+  <section>
+    <h3>Очередь</h3>
+    <p id="waiting-note"></p>
+    <ul id="waiting"></ul>
+  </section>
+  <section>
+    <h3>Прогресс</h3>
+    <p id="synced"></p>
+    <button class="action wide" id="sync">Обновить с GitHub</button>
+  </section>
+  <section><p id="version"></p></section>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+/* Карта-помощник для съёмки «Района» по чанкам. Данные карты лежат в map_data.json, его пишет update_map_data.ps1.
+   Координаты карты те же, что в игре: метры, x вправо к Хачатуряна, z вниз к Риге, верх это Мамиконянца. */
+
+const API = 'https://api.github.com';
+/** Что уже вписано в настройки на новом телефоне. Токена здесь нет и быть не должно: этот файл видят все. */
+const DEFAULTS = {owner: 'Anonim603', repo: 'rayon-photos', branch: 'main', token: ''};
+const TAGS = ['Фасад', 'Двор', 'Торец', 'Подъезд', 'Рельеф / Лестница', 'Деталь'];
+const LONG_SIDE = 2560;          // длиннее фото уменьшается
+const QUALITY_BIG = 0.9;         // JPEG для уменьшенных
+const QUALITY = 0.95;            // JPEG, когда добавлен только штамп
+const ENOUGH = 3;                // столько фото, и строение зелёное
+const CHUNK_ZOOM = 3.2;          // точек на метр: мельче этого нажатие выбирает чанк, а не строение
+const ZOOM_MAX = 48;
+const DECLINATION = 6;           // магнитное склонение в Ереване, примерно: компас показывает на магнитный север
+const FIX_AGE = 120e3;           // место съёмки годится, если GPS ответил не раньше
+const FRESH = 180e3;             // только что отправленное GitHub может показать в списке не сразу
+const COLORS = {
+  out: '#e4e8e1', ground: '#eff1eb', grass: '#d2e3c3', sand: '#ebe3cd', parking: '#dde1e5', yard: '#e2e6e9', path: '#e9e4d8',
+  terrace: '#e4e4e0', pitch: '#9fd0ab', playground: '#f0dfb4',
+  state: [['#b4bac1', '#3f4750'], ['#ffc928', '#5f4900'], ['#3fae63', '#0f4f27']], beyond: ['#d6dadd', '#a7aeb5'],
+  ink: '#14181d', red: '#d61428', street: '#0a3296', me: '#1a73e8',
+};
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+const load = (key, other) => { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } };
+const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const sideways = matchMedia('(max-height: 500px) and (min-width: 600px)');   // то же условие, что в стилях
+
+// --- Карта: данные -----------------------------------------------------------------------------
+
+let data = null;
+const buildings = new Map();     // ID -> запись с path, box, area, label
+const chunks = new Map();        // A1 -> запись
+let layers = null;
+let chunk = '';                  // выбранный чанк
+let building = '';               // открытое строение
+
+function toPath(points, close) {
+  const path = new Path2D();
+  points.forEach(([x, z], i) => i ? path.lineTo(x, z) : path.moveTo(x, z));
+  if (close) path.closePath();
+  return path;
+}
+function isInside(x, z, poly) {
+  let odd = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[i], [bx, bz] = poly[j];
+    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) odd = !odd;
+  }
+  return odd;
+}
+function toEdge(x, z, poly) {
+  let best = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[j], [bx, bz] = poly[i], dx = bx - ax, dz = bz - az;
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
+  }
+  return best;
+}
+/** Место для номера: точка внутри контура подальше от стен. r: сколько до стены. */
+function findHeart(poly, [x0, z0, x1, z1]) {
+  let best = {r: -1, x: (x0 + x1) / 2, z: (z0 + z1) / 2}, score = -Infinity;
+  for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) {
+    const x = x0 + (x1 - x0) * (i + .5) / 15, z = z0 + (z1 - z0) * (j + .5) / 15;
+    if (!isInside(x, z, poly)) continue;
+    const r = toEdge(x, z, poly), s = r - .02 * Math.hypot(x - (x0 + x1) / 2, z - (z0 + z1) / 2);
+    if (s > score) { score = s; best = {r, x, z}; }
+  }
+  return best;
+}
+function prepare(json) {
+  data = json;
+  for (const c of json.chunks) chunks.set(c.id, c);
+  for (const b of json.buildings) {
+    const xs = b.poly.map(p => p[0]), zs = b.poly.map(p => p[1]);
+    b.box = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+    b.area = Math.abs(b.poly.reduce((sum, [x, z], i) => { const [nx, nz] = b.poly[(i + 1) % b.poly.length]; return sum + x * nz - nx * z; }, 0)) / 2;
+    b.path = toPath(b.poly, true);
+    b.label = findHeart(b.poly, b.box);
+    buildings.set(b.id, b);
+  }
+  const roads = {street: new Map(), yard: new Map(), path: new Map()};
+  for (const r of json.roads) {
+    const group = roads[r.kind];
+    if (!group.has(r.w)) group.set(r.w, new Path2D());
+    group.get(r.w).addPath(toPath(r.line));
+  }
+  const main = Object.values(json.meta.streets);
+  const names = json.roads.filter(r => r.name && r.kind !== 'path').map(r => {
+    const steps = [];
+    for (let i = 1; i < r.line.length; i++) {
+      const [ax, az] = r.line[i - 1], [bx, bz] = r.line[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az)));
+      for (let k = 0; k < n; k++) steps.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]);
+    }
+    return {name: r.name, main: main.includes(r.name), steps};
+  }).sort((a, b) => b.main - a.main);
+  const order = ['grass', 'sand', 'pitch', 'playground', 'parking', 'yard', 'terrace', 'path'];
+  const areas = json.areas.map(a => ({color: COLORS[a.kind], rank: order.indexOf(a.kind), path: toPath(a.poly, true)})).sort((a, b) => a.rank - b.rank);
+  const walls = new Path2D(), hedges = new Path2D();
+  for (const l of json.lines) (l.kind === 'hedge' ? hedges : walls).addPath(toPath(l.line));
+  layers = {roads, names, areas, walls, hedges, stairs: json.stairs.map(s => ({w: s.w, path: toPath(s.line)}))};
+}
+function chunkAt(x, z) {
+  const {square, chunk_size_m: side, rows, columns} = data.meta;
+  const column = Math.floor((x - square.x[0]) / side), row = Math.floor((z - square.z[0]) / side);
+  return column < 0 || row < 0 || column >= columns || row >= rows ? '' : 'ABCDEF'[row] + (column + 1);
+}
+/** Обратное к CityChunks.to_gps. */
+function toMap(lat, lon) {
+  const {center, metres_per_degree: d, rotation_ccw_deg} = data.meta, turn = rotation_ccw_deg * Math.PI / 180;
+  const east = (lon - center.lon) * d.lon, north = (lat - center.lat) * d.lat;
+  return {x: east * Math.cos(turn) - north * Math.sin(turn), z: -east * Math.sin(turn) - north * Math.cos(turn)};
+}
+
+// --- Карта: вид --------------------------------------------------------------------------------
+
+const canvas = $('map'), ctx = canvas.getContext('2d');
+const view = {x: 0, z: 0, k: 1};  // середина экрана в метрах карты и сколько точек экрана в метре
+let W = 0, H = 0, dpr = 1, isDirty = false, moving = 0, goal = null;
+
+function redraw() {
+  if (isDirty) return;
+  isDirty = true;
+  requestAnimationFrame(() => { isDirty = false; if (data) draw(); });
+}
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 3);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  if (data) { limit(view); draw(); placeCard(); }
+}
+/** Часть экрана, которую не закрывают строка сверху и карточка: она снизу, а если телефон лежит на боку, то справа. */
+function freeArea() {
+  const area = {left: 8, right: W - 8, top: $('bar').getBoundingClientRect().bottom + 8, bottom: H - 8}, card = $('card');
+  if (!card.hidden) {
+    const box = card.getBoundingClientRect();
+    if (sideways.matches) area.right = box.left - 8; else area.bottom = Math.max(area.top + 80, box.top - 8);
+  }
+  return area;
+}
+function wholeZoom() {
+  const {left, right, top, bottom} = freeArea(), {x, z} = data.meta.square;
+  return Math.min((right - left) / (x[1] - x[0]), (bottom - top) / (z[1] - z[0]));
+}
+function limit(v) {
+  v.k = clamp(v.k, Math.min(wholeZoom(), W / 330) * .8, ZOOM_MAX);
+  v.x = clamp(v.x, -330, 330); v.z = clamp(v.z, -330, 330);
+  return v;
+}
+const toScreen = (x, z) => [(x - view.x) * view.k + W / 2, (z - view.z) * view.k + H / 2];
+const fromScreen = (sx, sy) => [(sx - W / 2) / view.k + view.x, (sy - H / 2) / view.k + view.z];
+
+/** Плавно ставит точку карты в середину свободной части экрана. */
+function flyTo(x, z, k) {
+  const {left, right, top, bottom} = freeArea();
+  k = clamp(k, .2, ZOOM_MAX);
+  const to = limit({x: x + (W / 2 - (left + right) / 2) / k, z: z + (H / 2 - (top + bottom) / 2) / k, k}), from = {...view}, start = performance.now(), run = ++moving;
+  goal = {...to, run};
+  const time = calm.matches ? 0 : 380;
+  const step = now => {
+    if (run !== moving) return;
+    const t = time ? clamp((now - start) / time, 0, 1) : 1, e = 1 - (1 - t) ** 3;
+    view.k = from.k * (to.k / from.k) ** e;
+    // Место едет вместе с масштабом: иначе при сильном приближении цель сначала улетала бы за край.
+    const share = Math.abs(to.k - from.k) < 1e-6 ? e : (1 / from.k - 1 / view.k) / (1 / from.k - 1 / to.k);
+    view.x = from.x + (to.x - from.x) * share; view.z = from.z + (to.z - from.z) * share;
+    redraw();
+    if (t < 1) requestAnimationFrame(step);
+  };
+  step(start);
+}
+/** Где карта остановится, если она сейчас летит. */
+const headed = () => goal?.run === moving ? goal : view;
+function showWhole() { const {x, z} = data.meta.square; flyTo((x[0] + x[1]) / 2, (z[0] + z[1]) / 2, wholeZoom()); }
+function showChunk(id) {
+  const c = chunks.get(id), {left, right, top, bottom} = freeArea(), side = data.meta.chunk_size_m;
+  flyTo((c.x[0] + c.x[1]) / 2, (c.z[0] + c.z[1]) / 2, Math.min(right - left - 8, bottom - top - 12) / side);
+}
+
+function draw() {
+  const {k} = view, at = (x, z) => toScreen(x, z);
+  const [left, high] = fromScreen(0, 0), [right, low] = fromScreen(W, H);
+  const isSeen = b => b.box[2] > left && b.box[0] < right && b.box[3] > high && b.box[1] < low;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = COLORS.out; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - view.x * k), dpr * (H / 2 - view.z * k));
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const {square, chunk_size_m: side} = data.meta, size = square.x[1] - square.x[0];
+  ctx.fillStyle = COLORS.ground; ctx.fillRect(square.x[0], square.z[0], size, size);
+  for (const a of layers.areas) { ctx.fillStyle = a.color; ctx.fill(a.path); }
+  const stroke = (group, color, more = 0) => { ctx.strokeStyle = color; for (const [w, path] of group) { ctx.lineWidth = w + more; ctx.stroke(path); } };
+  stroke(layers.roads.path, '#d9cfba');
+  stroke(layers.roads.yard, '#cdd3d7', .8); stroke(layers.roads.yard, '#f8f9f9');
+  stroke(layers.roads.street, '#c3cace', 3.6); stroke(layers.roads.street, '#ffffff');
+  ctx.lineCap = 'butt';
+  for (const s of layers.stairs) { ctx.lineWidth = s.w; ctx.strokeStyle = '#8f8a80'; ctx.stroke(s.path); }
+  ctx.lineWidth = Math.max(.35, 1.2 / k);
+  ctx.strokeStyle = '#77716a'; ctx.stroke(layers.walls);
+  ctx.strokeStyle = '#5c8f4a'; ctx.stroke(layers.hedges);
+
+  const seen = data.buildings.filter(isSeen);
+  const paint = (b, wide) => {
+    const [fill, edge] = b.chunk ? COLORS.state[status(b.id).state] : COLORS.beyond;
+    ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = wide / k;
+    ctx.fill(b.path); ctx.stroke(b.path);
+  };
+  const thin = clamp(k / 4, .5, 1.3);
+  for (const b of seen) if (!chunk || b.chunk !== chunk) paint(b, thin);
+  // Сетка. Вокруг выбранного чанка всё бледнее, а его строения рисуются поверх: они заходят и к соседям.
+  const lineUp = () => { ctx.beginPath(); for (let i = 0; i <= 6; i++) { const v = i * side; ctx.moveTo(square.x[0] + v, square.z[0]); ctx.lineTo(square.x[0] + v, square.z[1]); ctx.moveTo(square.x[0], square.z[0] + v); ctx.lineTo(square.x[1], square.z[0] + v); } };
+  lineUp(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3.4 / k; ctx.stroke(); ctx.strokeStyle = COLORS.red; ctx.lineWidth = 1.2 / k; ctx.stroke();
+  const mine = chunks.get(chunk);
+  if (mine) {
+    ctx.beginPath(); ctx.rect(left - 9, high - 9, right - left + 18, low - high + 18); ctx.rect(mine.x[0], mine.z[0], side, side);
+    ctx.fillStyle = 'rgba(239,241,235,.62)'; ctx.fill('evenodd');
+    for (const b of seen) if (b.chunk === chunk) paint(b, clamp(k / 3, 1.4, 2.6));
+    ctx.strokeStyle = COLORS.red; ctx.lineWidth = 3.2 / k; ctx.strokeRect(mine.x[0], mine.z[0], side, side);
+  }
+  const open = buildings.get(building);
+  if (open) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 8 / k; ctx.stroke(open.path);
+    paint(open, 0.01);
+    ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 4 / k; ctx.stroke(open.path);
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const taken = [];
+  drawChunkNames(taken, at);
+  drawStreets(taken, left, high, right, low);
+  drawIds(seen, taken, at);
+  drawMe(at);
+}
+function write(text, x, y, color, halo = 3) {
+  ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = halo; ctx.lineJoin = 'round'; ctx.strokeText(text, x, y);
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+/** Названия вдоль улиц. Места закреплены на карте и не прыгают, когда её двигают. */
+function drawStreets(taken, left, high, right, low) {
+  const {k} = view;
+  for (const {name, main, steps} of layers.names) {
+    if (!main && k < 3) continue;
+    const size = main ? clamp(k * 2.4, 10.5, 17) : 11.5;
+    ctx.font = `${main ? 700 : 500} ${size}px ${FONT}`;
+    const half = Math.ceil(ctx.measureText(name).width / 2 / k + 1);
+    if (half * 2 > steps.length) continue;
+    let gap = 40;
+    while (gap * k < half * 2 * k + 150) gap *= 2;
+    const middles = [];
+    if (steps.length < gap * 1.5) middles.push(steps.length >> 1);
+    else for (let i = gap >> 1; i < steps.length; i += gap) middles.push(i);
+    for (const from of middles) for (let shift = 0; shift < gap / 2; shift += 3) {
+      const i = [from + shift, from - shift].find(j => {
+        if (j - half < 0 || j + half >= steps.length) return false;
+        const a = steps[j - half], b = steps[j + half], m = steps[j];
+        if (Math.hypot(m[0] - (a[0] + b[0]) / 2, m[1] - (a[1] + b[1]) / 2) > 1.6) return false;
+        // Номер чанка важнее названия улицы: оно встаёт рядом.
+        return ![-1, -.6, -.2, .2, .6, 1].some(part => { const [x, y] = toScreen(...steps[j + Math.round(part * half)]), r = size * .55; return taken.some(t => x > t[0] - r && x < t[2] + r && y > t[1] - r && y < t[3] + r); });
+      });
+      if (i === undefined) continue;
+      const [x, z] = steps[i], a = steps[i - half], b = steps[i + half];
+      if (x > left - half && x < right + half && z > high - half && z < low + half) {
+        let turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        if (turn > Math.PI / 2 || turn <= -Math.PI / 2) turn += Math.PI;
+        const [sx, sy] = toScreen(x, z);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(turn); write(name, 0, 0, main ? COLORS.street : '#4a5a78', 3.5); ctx.restore();
+      }
+      break;
+    }
+  }
+}
+function drawChunkNames(taken, at) {
+  const {k} = view, side = data.meta.chunk_size_m;
+  for (const c of data.chunks) {
+    const [x, y] = at(c.x[0], c.z[0]);
+    if (x > W || y > H || x + side * k < 0 || y + side * k < 0) continue;
+    if (k < CHUNK_ZOOM) {
+      // В углу, а не посередине: середину занимают улицы и их названия.
+      const size = side * k * .29;
+      ctx.font = `800 ${size}px ${FONT}`;
+      ctx.globalAlpha = !chunk || c.id === chunk ? 1 : .55;
+      const wide = ctx.measureText(c.id).width;
+      write(c.id, x + wide / 2 + size * .16, y + size * .62, COLORS.red, size * .24);
+      taken.push([x, y, x + wide + size * .2, y + size * 1.1]);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.font = `800 14px ${FONT}`;
+      ctx.fillStyle = COLORS.red; ctx.fillRect(x, y, 32, 22);
+      ctx.fillStyle = '#fff'; ctx.fillText(c.id, x + 16, y + 11.5);
+      taken.push([x, y, x + 32, y + 22]);
+    }
+  }
+}
+function drawIds(seen, taken, at) {
+  const {k} = view;
+  const rank = b => (b.id === building ? 4e6 : 0) + (chunk && b.chunk === chunk ? 2e6 : 0) + (b.chunk ? 1e6 : 0) + b.area;
+  for (const b of [...seen].sort((a, c) => rank(c) - rank(a))) {
+    const isMine = chunk && b.chunk === chunk, room = b.label.r * k;
+    if (b.id !== building && (k < CHUNK_ZOOM || !isMine && room < 5)) continue;
+    const usual = b.id === building ? 16 : clamp(room * .95, isMine ? 10.5 : 9, 15);
+    // Середину может закрывать табличка чанка или соседний номер: тогда рядом, но внутри того же контура, или мельче.
+    places: for (const size of isMine ? [usual, 8.5, 7] : [usual]) {
+      ctx.font = `800 ${size}px ${FONT}`;
+      const w = ctx.measureText(b.id).width / 2 + 1, h = size / 2;
+      for (const [dx, dy] of [[0, 0], [0, 24], [0, -24], [36, 0], [-36, 0], [0, 10], [0, -10], [10, 0], [-10, 0]]) {
+        const x0 = b.label.x + dx / k, z0 = b.label.z + dy / k, [x, y] = at(x0, z0), box = [x - w, y - h, x + w, y + h];
+        if ((dx || dy) && !isInside(x0, z0, b.poly)) continue;
+        if (b.id !== building && taken.some(t => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1])) continue;
+        taken.push(box);
+        write(b.id, x, y, !b.chunk ? '#6a737c' : !chunk || isMine ? COLORS.ink : '#505a64');
+        break places;
+      }
+    }
+  }
+}
+function drawMe(at) {
+  if (!me) return;
+  const [x, y] = at(me.x, me.z), isOld = Date.now() - me.time > 30e3;
+  ctx.beginPath(); ctx.arc(x, y, Math.max(me.accuracy * view.k, 12), 0, 7);
+  ctx.fillStyle = 'rgba(26,115,232,.14)'; ctx.fill(); ctx.strokeStyle = 'rgba(26,115,232,.45)'; ctx.lineWidth = 1; ctx.stroke();
+  const way = heading();
+  if (way !== null) {
+    const turn = (way - data.meta.rotation_ccw_deg - 90) * Math.PI / 180;
+    const glow = ctx.createRadialGradient(x, y, 8, x, y, 62);
+    glow.addColorStop(0, 'rgba(26,115,232,.75)'); glow.addColorStop(1, 'rgba(26,115,232,0)');
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 62, turn - .5, turn + .5); ctx.closePath(); ctx.fillStyle = glow; ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = isOld ? '#7d8790' : COLORS.me; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+}
+
+// --- Карта: пальцы -----------------------------------------------------------------------------
+
+const fingers = new Map();
+let tap = null, trail = [];
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  moving++;
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  tap = fingers.size === 1 ? {x: e.clientX, y: e.clientY, time: performance.now()} : null;
+  trail = [];
+});
+canvas.addEventListener('pointermove', e => {
+  const old = fingers.get(e.pointerId);
+  if (!old || !data) return;
+  if (tap) {
+    if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8) return;
+    tap = null;
+  }
+  const others = [...fingers].filter(([id]) => id !== e.pointerId).map(([, p]) => p);
+  if (others.length > 1) { fingers.set(e.pointerId, [e.clientX, e.clientY]); return; }
+  follow(false);
+  if (others.length === 0) {
+    view.x -= (e.clientX - old[0]) / view.k; view.z -= (e.clientY - old[1]) / view.k;
+    trail.push([performance.now(), e.clientX, e.clientY]);
+    if (trail.length > 6) trail.shift();
+  } else {
+    const [other] = others, before = Math.hypot(old[0] - other[0], old[1] - other[1]), now = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
+    const [mx, mz] = fromScreen((old[0] + other[0]) / 2, (old[1] + other[1]) / 2);
+    zoomAt(mx, mz, (e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2, view.k * now / Math.max(before, 1));
+  }
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  limit(view); redraw();
+});
+/** Новый масштаб, при котором точка карты (mx, mz) остаётся под точкой экрана. */
+function zoomAt(mx, mz, sx, sy, k) {
+  view.k = k; limit(view);
+  view.x = mx - (sx - W / 2) / view.k; view.z = mz - (sy - H / 2) / view.k;
+}
+function lift(e) {
+  if (!fingers.delete(e.pointerId) || !data) return;
+  if (e.type === 'pointercancel') { tap = null; return; }
+  if (tap && performance.now() - tap.time < 700) press(tap.x, tap.y);
+  else if (!fingers.size) glide();
+  tap = null; trail = [];
+}
+canvas.addEventListener('pointerup', lift);
+canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (!data) return;
+  moving++; follow(false);
+  const [mx, mz] = fromScreen(e.clientX, e.clientY);
+  zoomAt(mx, mz, e.clientX, e.clientY, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)));
+  limit(view); redraw();
+}, {passive: false});
+/** Карта едет ещё немного после быстрого движения пальцем. */
+function glide() {
+  if (calm.matches || trail.length < 2) return;
+  const a = trail[0], b = trail.at(-1), time = b[0] - a[0];
+  if (time < 8 || performance.now() - b[0] > 60) return;
+  let vx = (b[1] - a[1]) / time, vy = (b[2] - a[2]) / time, last = performance.now();
+  const run = ++moving, step = now => {
+    if (run !== moving || Math.hypot(vx, vy) < .02) return;
+    const passed = Math.min(now - last, 40); last = now;
+    view.x -= vx * passed / view.k; view.z -= vy * passed / view.k; limit(view);
+    const slow = Math.exp(-passed / 260); vx *= slow; vy *= slow;
+    redraw(); requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function findBuilding(x, z) {
+  const inside = data.buildings.filter(b => x >= b.box[0] && x <= b.box[2] && z >= b.box[1] && z <= b.box[3] && isInside(x, z, b.poly));
+  if (inside.length) return inside.sort((a, b) => a.area - b.area)[0].id;
+  // Палец толще гаража: годится и ближайшее строение рядом.
+  let best = '', near = 13 / view.k;
+  for (const b of data.buildings) {
+    if (x < b.box[0] - near || x > b.box[2] + near || z < b.box[1] - near || z > b.box[3] + near) continue;
+    const gap = toEdge(x, z, b.poly);
+    if (gap < near) { near = gap; best = b.id; }
+  }
+  return best;
+}
+function press(sx, sy) {
+  const [x, z] = fromScreen(sx, sy), here = chunkAt(x, z);
+  if (view.k < CHUNK_ZOOM && here) { openChunk(here); return; }
+  const found = findBuilding(x, z);
+  if (found) openBuilding(found);
+  else if (building) closeCard();
+  else if (here && here !== chunk) openChunk(here);
+}
+
+// --- Выбор чанка и строения --------------------------------------------------------------------
+
+function remember() { try { sessionStorage.setItem('photo.place', JSON.stringify({chunk, building})); } catch { /* не страшно */ } }
+function openChunk(id) {
+  closeCard();
+  chunk = id; follow(false); remember(); refresh(); showChunk(id);
+}
+function openBuilding(id) {
+  const b = buildings.get(id);
+  if (id !== building) $('note').value = '';   // примечание было про другое строение
+  building = id;
+  if (b.chunk) chunk = b.chunk;
+  $('card').hidden = false; document.body.classList.add('has-card');
+  remember(); refresh(); placeCard();
+}
+/** Карточка закрывает часть экрана: строение должно остаться видно, а кнопка и сообщения встать рядом с ней. */
+function placeCard() {
+  const b = buildings.get(building);
+  if (!b) return;
+  const {left, right, top, bottom} = freeArea(), v = headed(), sx = (b.label.x - v.x) * v.k + W / 2, sy = (b.label.z - v.z) * v.k + H / 2;
+  document.body.style.setProperty('--card', H - bottom - 8 + 'px');
+  const isUnderButton = sx > right - 84 && sy > bottom - 84;
+  if (isUnderButton || sy < top + 24 || sy > bottom - 24 || sx < left + 16 || sx > right - 16 || v.k < CHUNK_ZOOM) { follow(false); flyTo(b.label.x, b.label.z, Math.max(v.k, 5)); }
+}
+function closeCard() {
+  if (!building) return;
+  building = ''; $('card').hidden = true; document.body.classList.remove('has-card'); document.body.style.removeProperty('--card');
+  remember(); refresh();
+}
+
+/** Сколько фото у строения и какого оно цвета: 0 серое, 1 жёлтое, 2 зелёное. */
+let known = new Map();
+const NOTHING = {sent: 0, waiting: 0, done: false, tags: {}, state: 0};
+const status = id => known.get(id) || NOTHING;
+function count() {
+  known = new Map();
+  const get = id => { if (!known.has(id)) known.set(id, {sent: 0, waiting: 0, done: false, tags: {}, state: 0}); return known.get(id); };
+  for (const path of remote.files) {
+    const [, , id, name] = path.split('/'), one = get(id), tag = tagOf(name);
+    one.sent++; if (tag) one.tags[tag] = (one.tags[tag] || 0) + 1;
+  }
+  for (const meta of Object.values(remote.meta)) for (const id in meta.done) get(id).done = true;
+  for (const item of queue.values()) {
+    const one = get(item.building);
+    if (item.type === 'done') one.done = item.value;
+    else if (!item.uploaded) { one.waiting++; one.tags[item.tag] = (one.tags[item.tag] || 0) + 1; }
+  }
+  for (const one of known.values()) one.state = one.done || one.sent + one.waiting >= ENOUGH ? 2 : one.sent + one.waiting ? 1 : 0;
+}
+const progressOf = c => { const all = c.buildings.map(id => status(id).state); return {all: all.length, full: all.filter(s => s === 2).length, some: all.filter(s => s > 0).length}; };
+
+/** Обновляет всё, что показывает числа. */
+function refresh() {
+  if (!data) return;
+  count();
+  const c = chunks.get(chunk), here = me && chunkAt(me.x, me.z);
+  $('pick-id').hidden = !c; $('pick-id').textContent = chunk;
+  $('pick-title').textContent = c ? `Готово ${progressOf(c).full} из ${c.buildings.length}` : 'Выберите чанк';
+  $('pick-note').textContent = here ? (here === chunk ? 'Вы в этом чанке' : `Вы сейчас в ${here}`) : c ? 'Нажмите на строение' : 'Здесь или прямо на карте';
+  drawCard(); drawQueue(); redraw();
+  if ($('list').open) drawList();
+  if ($('settings').open) drawWaiting();
+}
+function drawCard() {
+  const b = buildings.get(building);
+  if (!b) return;
+  const one = status(b.id), isOurs = !!b.chunk;
+  $('card-id').textContent = isOurs ? `${b.chunk} | ${b.id}` : b.id;
+  $('card-title').textContent = b.title;
+  $('card-details').textContent = b.details;
+  $('card-mark').dataset.state = one.state;
+  $('card-photos').textContent = !isOurs ? 'Вне сетки чанков, снимать не нужно'
+    : (one.sent ? `Загружено ${one.sent} фото` : 'Фото ещё нет') + (one.waiting ? `, в очереди ${one.waiting}` : '');
+  $('ready').setAttribute('aria-pressed', one.done);
+  for (const id of ['ready', 'tags', 'note', 'stamp-row', 'shoot', 'card-mark']) $(id).hidden = !isOurs;
+  for (const label of $('tags').children) label.lastElementChild.textContent = one.tags[label.firstElementChild.value] || '';
+}
+function drawList() {
+  const here = me && chunkAt(me.x, me.z);
+  for (const button of $('grid').children) {
+    const c = chunks.get(button.dataset.id), {all, full, some} = progressOf(c);
+    button.dataset.state = full === all && all ? 2 : some ? 1 : 0;
+    button.style.setProperty('--share', (all ? full / all * 100 : 0) + '%');
+    button.setAttribute('aria-current', c.id === chunk);
+    button.setAttribute('aria-label', `${c.id}: готово ${full} из ${all}${c.id === here ? ', вы здесь' : ''}`);
+    button.classList.toggle('here', c.id === here);
+    button.lastElementChild.textContent = `${full}/${all}`;
+  }
+}
+
+// --- GPS и компас ------------------------------------------------------------------------------
+
+let me = null;                   // {lat, lon, accuracy, x, z, time, way}
+let watch = 0, isFollowing = false, gpsTrouble = '';
+let compass = null;              // {x, y, time}: сглаженное направление
+
+function startGps() {
+  if (!navigator.geolocation) { gpsTrouble = 'Этот браузер не знает GPS'; return; }
+  if (watch) navigator.geolocation.clearWatch(watch);
+  watch = navigator.geolocation.watchPosition(({coords, timestamp}) => {
+    const wasIn = me && chunkAt(me.x, me.z), wasOld = !me;
+    gpsTrouble = '';
+    // У некоторых телефонов часы GPS врут: время берётся своё, если отметка странная.
+    const time = Math.abs(Date.now() - timestamp) < 600e3 ? timestamp : Date.now();
+    me = {lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, way: coords.speed > .7 ? coords.heading : null, time, ...toMap(coords.latitude, coords.longitude)};
+    if (isFollowing) goToMe(wasOld);
+    if (wasOld || wasIn !== chunkAt(me.x, me.z)) refresh(); else redraw();
+  }, error => {
+    gpsTrouble = error.code === 1 ? 'Нет доступа к геолокации. Разрешите её этому сайту в настройках телефона' : 'GPS пока не отвечает. Выйдите на открытое место';
+    if (isFollowing && !me) { follow(false); toast(gpsTrouble); }
+  }, {enableHighAccuracy: true, maximumAge: 2000, timeout: 20000});
+}
+function follow(on) { isFollowing = on; $('locate').setAttribute('aria-pressed', on); }
+function goToMe(closer) {
+  const {x, z} = data.meta.square, away = Math.hypot(Math.max(x[0] - me.x, 0, me.x - x[1]), Math.max(z[0] - me.z, 0, me.z - z[1]));
+  if (away > 150) {
+    follow(false);
+    toast(`Вы в ${away > 950 ? (away / 1000).toFixed(1).replace('.', ',') + ' км' : Math.round(away / 10) * 10 + ' м'} от района`);
+    return;
+  }
+  flyTo(me.x, me.z, closer ? Math.max(view.k, 7) : headed().k);   // новое место приходит и посреди полёта
+}
+$('locate').onclick = () => {
+  startCompass();
+  if (gpsTrouble || !watch) startGps();
+  follow(true);
+  if (me) goToMe(true); else toast(gpsTrouble || 'Ищу спутники…');
+};
+/** Куда смотрит телефон, градусы от настоящего севера по часовой стрелке. null: неизвестно. */
+function heading() {
+  if (compass && Date.now() - compass.time < 5000) return (Math.atan2(compass.y, compass.x) * 180 / Math.PI + 360) % 360;
+  return me && Number.isFinite(me.way) ? me.way : null;
+}
+function turned(e) {
+  let way = null;
+  const screenTurn = screen.orientation?.angle ?? window.orientation ?? 0;
+  if (Number.isFinite(e.webkitCompassHeading)) {
+    if (e.webkitCompassAccuracy < 0) return;
+    way = e.webkitCompassHeading + screenTurn;
+  } else if (e.absolute && e.alpha !== null) way = lookFrom(e.alpha, e.beta, e.gamma, screenTurn);
+  if (way === null) return;
+  const angle = (way + DECLINATION) * Math.PI / 180, mix = compass && Date.now() - compass.time < 1000 ? .2 : 1;
+  compass = {x: (compass?.x ?? 0) * (1 - mix) + Math.cos(angle) * mix, y: (compass?.y ?? 0) * (1 - mix) + Math.sin(angle) * mix, time: Date.now()};
+  if (me) redraw();
+}
+/** Телефон держат по-разному. Если он поднят, как при съёмке, важно, куда смотрит камера, а если лежит, то куда верх экрана. */
+function lookFrom(alpha, beta, gamma, screenTurn) {
+  const [a, b, c] = [alpha, beta, gamma].map(v => v * Math.PI / 180);
+  const east = [Math.cos(a) * Math.cos(c) - Math.sin(a) * Math.sin(b) * Math.sin(c), -Math.sin(a) * Math.cos(b), Math.cos(a) * Math.sin(c) + Math.sin(a) * Math.sin(b) * Math.cos(c)];
+  const north = [Math.sin(a) * Math.cos(c) + Math.cos(a) * Math.sin(b) * Math.sin(c), Math.cos(a) * Math.cos(b), Math.sin(a) * Math.sin(c) - Math.cos(a) * Math.sin(b) * Math.cos(c)];
+  let e = -east[2], n = -north[2];
+  if (Math.hypot(e, n) < .6) {
+    const s = screenTurn * Math.PI / 180;
+    e = east[1] * Math.cos(s) + east[0] * Math.sin(s); n = north[1] * Math.cos(s) + north[0] * Math.sin(s);
+  }
+  return Math.atan2(e, n) * 180 / Math.PI;
+}
+let hasCompass = false;
+async function startCompass() {
+  if (hasCompass || typeof DeviceOrientationEvent === 'undefined') return;
+  // iPhone спрашивает разрешение, и только после нажатия. При запуске это сработает, если оно уже есть.
+  if (DeviceOrientationEvent.requestPermission) {
+    try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') return; } catch { return; }
+  }
+  hasCompass = true;
+  addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', turned);
+}
+
+// --- Фото: EXIF, размер, штамп -----------------------------------------------------------------
+
+const NO_EXIF = {gps: null, taken: null, way: null, segment: null};
+/** Место, время и поворот из JPEG. segment: сам блок EXIF, он переезжает в готовую картинку. */
+function readExif(buffer) {
+  const bytes = new DataView(buffer), none = NO_EXIF;
+  try {
+    if (bytes.getUint16(0) !== 0xffd8) return none;
+    for (let at = 2; at + 4 < bytes.byteLength;) {
+      const mark = bytes.getUint16(at), size = bytes.getUint16(at + 2);
+      if (mark >> 8 !== 0xff || mark === 0xffda) return none;
+      if (mark === 0xffe1 && bytes.getUint32(at + 4) === 0x45786966) return readTiff(new Uint8Array(buffer.slice(at, at + 2 + size)));
+      at += 2 + size;
+    }
+  } catch { /* битый EXIF: фото годится и без него */ }
+  return none;
+}
+function readTiff(segment) {
+  const v = new DataView(segment.buffer), base = 10, little = v.getUint16(base) === 0x4949;
+  const u16 = at => v.getUint16(at, little), u32 = at => v.getUint32(at, little);
+  const list = start => {
+    const found = {};
+    for (let i = 0, n = u16(start); i < n; i++) { const at = start + 2 + i * 12; found[u16(at)] = {at, type: u16(at + 2), n: u32(at + 4)}; }
+    return found;
+  };
+  const text = f => { const from = f.n > 4 ? base + u32(f.at + 8) : f.at + 8; return String.fromCharCode(...segment.subarray(from, from + f.n)).replace(/\0.*$/s, ''); };
+  const parts = f => Array.from({length: f.n}, (_, i) => { const at = base + u32(f.at + 8) + i * 8; return u32(at) / u32(at + 4); });
+  const result = {gps: null, taken: null, way: null, segment};
+  const main = list(base + u32(base + 4));
+  if (main[0x0112]) v.setUint16(main[0x0112].at + 8, 1, little);   // картинка уже повёрнута как надо
+  try {
+    const more = main[0x8769] ? list(base + u32(main[0x8769].at + 8)) : {};
+    const when = more[0x9003] && text(more[0x9003]).match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+    if (when) {
+      const zone = more[0x9011] ? text(more[0x9011]).trim() : '', [, y, m, d, h, min, s] = when;
+      const time = /^[+-]\d\d:\d\d$/.test(zone) ? new Date(`${y}-${m}-${d}T${h}:${min}:${s}${zone}`) : new Date(y, m - 1, d, h, min, s);
+      if (!isNaN(time)) result.taken = time.toISOString();
+    }
+    const gps = main[0x8825] ? list(base + u32(main[0x8825].at + 8)) : {};
+    if (gps[2] && gps[4]) {
+      const degrees = (f, side, minus) => { const [d, m = 0, s = 0] = parts(f); return (d + m / 60 + s / 3600) * (side && text(side) === minus ? -1 : 1); };
+      const lat = degrees(gps[2], gps[1], 'S'), lon = degrees(gps[4], gps[3], 'W');
+      if (Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon)) result.gps = {lat, lon, accuracy: gps[31] ? parts(gps[31])[0] : null};
+      if (gps[17]) { const way = parts(gps[17])[0]; if (Number.isFinite(way)) result.way = way; }
+    }
+  } catch { /* что прочиталось, то и есть */ }
+  return result;
+}
+function withExif(jpeg, segment) {
+  if (!segment) return jpeg;
+  const old = new Uint8Array(jpeg), result = new Uint8Array(old.length + segment.length);
+  result.set(old.subarray(0, 2)); result.set(segment, 2); result.set(old.subarray(2), 2 + segment.length);
+  return result.buffer;
+}
+const stampText = (chunk, building, tag) => `${chunk} | ${building} | ${tag}`;
+/** Плашка вплотную к левому верхнему углу. */
+function drawStamp(c, w, h, text) {
+  let size = Math.max(12, Math.round(Math.max(w, h) * .0165));
+  const wide = () => { c.font = `700 ${size}px ${FONT}`; return c.measureText(text).width; };
+  while (size > 8 && wide() + size * .9 > w * .6) size--;
+  const width = Math.ceil(wide() + size * .9), height = Math.ceil(size * 1.6);
+  c.fillStyle = '#14181d'; c.fillRect(0, 0, width, height);
+  c.fillStyle = '#ffd500'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(text, size * .45, height * .53);
+  return {width, height};
+}
+async function preparePhoto(original, {source, mime}, stamp) {
+  const exif = readExif(original), isJpeg = original.byteLength > 2 && new Uint8Array(original, 0, 2).join() === '255,216';
+  const url = URL.createObjectURL(new Blob([original], {type: mime})), image = new Image();
+  try {
+    image.src = url;
+    try { await image.decode(); } catch { throw new Error(`Телефон не смог открыть «${source}». Нужен JPG или PNG`); }
+    const w = image.naturalWidth, h = image.naturalHeight, scale = Math.min(1, LONG_SIDE / Math.max(w, h));
+    if (!w || !h) throw new Error(`В файле «${source}» нет картинки`);
+    if (!stamp && scale === 1 && isJpeg) return {bytes: original, width: w, height: h, exif};
+    const sheet = document.createElement('canvas');
+    sheet.width = Math.round(w * scale); sheet.height = Math.round(h * scale);
+    const c = sheet.getContext('2d'), {width, height} = sheet;
+    c.fillStyle = '#fff'; c.fillRect(0, 0, width, height);
+    c.imageSmoothingQuality = 'high'; c.drawImage(image, 0, 0, width, height);
+    if (stamp) drawStamp(c, width, height, stamp);
+    const blob = await new Promise(done => sheet.toBlob(done, 'image/jpeg', scale < 1 ? QUALITY_BIG : QUALITY));
+    sheet.width = sheet.height = 0;   // iPhone держит память холста, пока он не пуст
+    if (!blob) throw new Error('Не хватило памяти, чтобы обработать фото');
+    return {bytes: withExif(await blob.arrayBuffer(), exif.segment), width, height, exif};
+  } finally { URL.revokeObjectURL(url); }
+}
+/** После камеры GPS просыпается не сразу: ждём его, но недолго. */
+async function waitForPlace() { for (let i = 0; i < 24 && watch && !gpsTrouble && !(me && Date.now() - me.time < FIX_AGE); i++) await sleep(250); }
+const round = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
+/** Где снято. С камеры место даёт телефон, а у фото из галереи оно только своё: сейчас мы можем быть уже дома. */
+function placeOf(exif, isCamera) {
+  const isLive = isCamera && me && Date.now() - me.time < FIX_AGE, from = isLive ? me : exif.gps;
+  const way = isCamera && compass && Date.now() - compass.time < FIX_AGE ? Math.atan2(compass.y, compass.x) * 180 / Math.PI : exif.way;
+  const turn = way === null ? null : (Math.round(way) + 360) % 360;
+  if (!from) return {gps: null, map_xz: null, heading_deg: turn};
+  const {x, z} = toMap(from.lat, from.lon);
+  return {gps: {lat: round(from.lat, 7), lon: round(from.lon, 7), accuracy_m: Number.isFinite(from.accuracy) ? round(from.accuracy, 1) : null, source: isLive ? 'phone' : 'exif'}, map_xz: [round(x, 2), round(z, 2)], heading_deg: turn};
+}
+const developing = new Set();
+/** Уменьшает фото и ставит штамп. Снимок уже лежит в очереди таким, каким пришёл: если телефон закроет страницу посреди работы,
+    она закончится в следующий раз. isLive: снято только что, поэтому место можно спросить у GPS. */
+async function develop(item, isLive = false) {
+  if (!item.raw || developing.has(item.key)) return;
+  developing.add(item.key);
+  try {
+    // Пока одна вкладка готовит это фото, другая его не трогает.
+    await alone('photo-' + item.key, async lock => {
+      if (lock === null || !item.raw) return;
+      const original = await bytesOf(item), place = isLive && !item.gps && waitForPlace();
+      if (!original) {
+        if (await inBase('readonly', items => items.get(item.key))) throw new Error('Картинка пропала из памяти телефона');
+        queue.delete(item.key); return;   // другая вкладка уже всё отправила
+      }
+      let photo, ext = 'jpg', {stamp} = item;
+      try { photo = await preparePhoto(original, item, stamp ? stampText(item.chunk, item.building, item.tag) : ''); } catch (error) {
+        // Из галереи фото можно взять ещё раз. Снимок с камеры есть только здесь: он уйдёт как есть, без штампа.
+        if (!item.isCamera) { await drop(item); throw error; }
+        photo = {bytes: original, width: 0, height: 0, exif: readExif(original)}; stamp = false;
+        ext = item.source.match(/\.(png|webp|heic)$/i)?.[1].toLowerCase() || ext;
+      }
+      if (place) { await place; Object.assign(item, placeOf(NO_EXIF, true)); }
+      const record = {...item, raw: false, stamp, ext, width: photo.width, height: photo.height, time: photo.exif.taken || item.time, ...(!item.gps && placeOf(photo.exif, false))};
+      record.heading_deg ??= item.heading_deg;
+      delete record.isLoose;
+      if (item.isLoose) bytesHere.set(item.key, photo.bytes);
+      else {
+        try {
+          const old = await inBase('readwrite', (items, pictures) => {
+            const request = items.get(item.key);
+            request.onsuccess = () => { if (request.result?.raw) { items.put(record); pictures.put(photo.bytes, item.key); } };
+            return request;
+          });
+          if (!old) { queue.delete(item.key); return; }   // другая вкладка уже всё отправила
+          if (!old.raw) { Object.assign(item, old, {error: item.error}); return; }   // или только подготовила
+        } catch { bytesHere.set(item.key, photo.bytes); }   // в памяти телефона остался исходный снимок, он цел
+      }
+      Object.assign(item, record);
+    });
+  } finally { developing.delete(item.key); }
+}
+let isBusy = false;
+async function takeFiles(input, isCamera) {
+  const files = [...input.files], b = buildings.get(building);
+  if (!files.length || !b?.chunk || isBusy) { input.value = ''; return; }
+  const note = $('note').value.trim(), shot = {chunk: b.chunk, building: b.id, tag: tagNow(), note, stamp: $('stamp').checked, isCamera}, failed = [];
+  // Поле освобождается сразу: пока фото готовится, можно писать уже про следующее строение.
+  $('note').value = '';
+  isBusy = true; document.body.classList.add('busy');
+  let kept = 0;
+  try {
+    for (const [i, file] of files.entries()) {
+      if (files.length > 1) toast(`Готовлю фото ${i + 1} из ${files.length}…`);
+      try {
+        const item = {type: 'photo', ...shot, source: file.name, mime: file.type, time: new Date(isCamera ? Date.now() : file.lastModified || Date.now()).toISOString(),
+          ...placeOf(NO_EXIF, isCamera), width: 0, height: 0, name: '', where: '', uploaded: false, error: '', raw: true};
+        await keep(item, await file.arrayBuffer());
+        refresh();
+        await develop(item, isCamera);
+        kept++; refresh();
+        const what = stampText(item.chunk, item.building, item.tag), bytes = await bytesOf(item), picture = bytes && new Blob([bytes], {type: 'image/jpeg'});
+        toast(item.isLoose ? `${LOOSE}, пока фото не уйдёт на GitHub`
+          : `${what}: фото сохранено${item.stamp === shot.stamp ? '' : ' без штампа, телефон не смог его обработать'}${item.gps ? '' : ', без места съёмки'}, ${isReady() ? 'отправляю' : 'осталось настроить GitHub'}`, picture);
+      } catch (error) { failed.push(error.message || String(error)); }
+    }
+  } finally {
+    // Файлы читаются с диска по ходу дела, поэтому поле очищается только в конце.
+    input.value = ''; isBusy = false; document.body.classList.remove('busy'); refresh();
+  }
+  if (kept) flush();
+  if (!failed.length) return;
+  if (!kept && building === b.id && !$('note').value) $('note').value = note;
+  // Не сообщение внизу, а окно: его не сменит следующее «Отправлено».
+  alert(`Не получилось взять ${failed.length} из ${files.length}:\n${failed.join('\n')}`);
+}
+
+// --- Очередь в памяти телефона -----------------------------------------------------------------
+
+/** Каждое фото сначала ложится сюда и уходит только после ответа GitHub: снимок с кнопки «Сфоткать» больше нигде не хранится. */
+const queue = new Map();         // ключ -> описание, сами картинки лежат отдельно
+let base = null, lastKey = 0;
+const bytesHere = new Map();     // картинки, если IndexedDB недоступна
+
+function openBase() {
+  return new Promise((done, fail) => {
+    const request = indexedDB.open('photo-mapper', 1);
+    request.onupgradeneeded = () => { request.result.createObjectStore('items', {keyPath: 'key'}); request.result.createObjectStore('bytes'); };
+    request.onsuccess = () => done(request.result); request.onerror = () => fail(request.error);
+  });
+}
+/** work получает оба хранилища. Safari сам закрывает базу, когда телефон долго лежал в кармане: тогда она открывается заново. */
+async function inBase(mode, work) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      base ??= await openBase();
+      const t = base.transaction(['items', 'bytes'], mode), request = work(t.objectStore('items'), t.objectStore('bytes'));
+      await new Promise((done, fail) => { t.oncomplete = done; t.onerror = t.onabort = () => fail(t.error); });
+      return request?.result;
+    } catch (error) { if (attempt) throw error; base?.close(); base = null; }
+  }
+}
+/** Одну работу делает одна вкладка. Если она уже занята другой, work получит null. */
+const alone = (name, work) => navigator.locks ? navigator.locks.request(name, {ifAvailable: true}, work) : work();
+const LOOSE = 'Память телефона заполнена. Не закрывайте страницу';
+/** Сверяет очередь с памятью телефона: другая вкладка могла что-то добавить или уже отправить. */
+async function readQueue() {
+  const items = await inBase('readonly', store => store.getAll()), stored = new Set(items.map(item => item.key));
+  for (const item of [...queue.values()]) if (!item.isLoose && !stored.has(item.key)) queue.delete(item.key);
+  for (const item of items) {
+    const mine = queue.get(item.key);
+    if (!mine) { queue.set(item.key, {...item, error: ''}); lastKey = Math.max(lastKey, item.key); continue; }
+    if (mine.isLoose) continue;
+    if (mine.raw && !item.raw) Object.assign(mine, item, {error: mine.error});
+    if (item.name) { mine.name = item.name; mine.where = item.where; }
+    mine.uploaded ||= item.uploaded;
+  }
+}
+/** false: память телефона не приняла запись, она есть только на открытой странице. */
+async function store(item) {
+  const record = {...item}, bytes = bytesHere.get(item.key);
+  delete record.isLoose;
+  try {
+    await inBase('readwrite', (items, pictures) => { items.put(record); if (bytes) pictures.put(bytes, item.key); });
+    item.isLoose = false; bytesHere.delete(item.key);
+    return true;
+  } catch { return false; }
+}
+function keep(item, bytes) {
+  item.key = lastKey = Math.max(lastKey + 1, Date.now());
+  item.isLoose = true;
+  if (bytes) bytesHere.set(item.key, bytes);
+  queue.set(item.key, item);
+  return store(item);
+}
+/** Пишет поверх старой записи, но не возвращает то, что другая вкладка уже отправила и убрала. */
+async function change(item) {
+  if (item.isLoose) return;
+  const record = {...item};
+  delete record.isLoose;
+  await inBase('readwrite', items => { const request = items.get(item.key); request.onsuccess = () => { if (request.result) items.put(record); }; }).catch(() => {});
+}
+async function drop(item) {
+  queue.delete(item.key); bytesHere.delete(item.key);
+  await inBase('readwrite', (items, pictures) => { items.delete(item.key); pictures.delete(item.key); }).catch(() => {});
+}
+const bytesOf = async item => bytesHere.get(item.key) || await inBase('readonly', (items, pictures) => pictures.get(item.key));
+
+// --- GitHub ------------------------------------------------------------------------------------
+
+let access = load('photo.github', {});
+for (const name in DEFAULTS) access[name] ||= DEFAULTS[name];
+const emptyRemote = () => ({of: repoName(), files: [], meta: {}, time: 0});
+let remote = load('photo.remote', {});   // что лежит в репозитории: пути фото и отметки «Готово» по чанкам
+const fresh = new Map();         // отправленное только что: путь -> время
+const isReady = () => !!(access.owner && access.repo && access.branch && access.token);
+/** По этому имени видно, что репозиторий тот же. Большие и маленькие буквы в логине и имени GitHub не различает. */
+const repoName = () => `${access.owner}/${access.repo}`.toLowerCase() + '/' + access.branch;
+if (remote.of !== repoName()) remote = emptyRemote();
+
+class Trouble extends Error {
+  /** stop: дальше пробовать нет смысла, пока что-то не поменяется. wait: через сколько секунд повторить. */
+  constructor(message, status, {stop = false, wait = 0} = {}) { super(message); Object.assign(this, {status, stop, wait}); }
+}
+let pace = 1000, lastWrite = 0;   // GitHub просит не чаще одной записи в секунду
+async function api(method, path, body, seconds = 25) {
+  if (/[^\x21-\x7e]/.test(access.token)) throw new Trouble('В токене лишние символы. Скопируйте его ещё раз целиком', 400, {stop: true});
+  if (method !== 'GET') { await sleep(Math.max(0, lastWrite + pace - Date.now())); lastWrite = Date.now(); }
+  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), seconds * 1000);
+  let answer, text;
+  try {
+    answer = await fetch(API + path, {method, signal: abort.signal, cache: 'no-store', body: body && JSON.stringify(body),
+      headers: {Authorization: `Bearer ${access.token}`, Accept: 'application/vnd.github+json', ...(body && {'Content-Type': 'application/json'})}});
+    text = await answer.text();
+  } catch { throw new Trouble('Нет связи с GitHub', 0, {stop: true, wait: 60}); } finally { clearTimeout(timer); }
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* ответ без JSON */ }
+  if (answer.ok) return json;
+  const {status} = answer, said = json?.message || '', wait = Number(answer.headers.get('retry-after')), isSpent = answer.headers.get('x-ratelimit-remaining') === '0';
+  if (status === 401) throw new Trouble('GitHub не принял токен: он неверный или просрочен', status, {stop: true});
+  if (status === 429 || status === 403 && (wait || isSpent || /rate limit/i.test(said))) {
+    const pause = wait || (isSpent ? Math.max(5, Number(answer.headers.get('x-ratelimit-reset')) - Date.now() / 1000) : 60);
+    throw new Trouble(`GitHub просит подождать ${Math.ceil(pause / 60)} мин`, status, {stop: true, wait: Math.ceil(pause) + 1});
+  }
+  if (status === 403) throw new Trouble('Токену не разрешена запись: нужно Contents: Read and write', status, {stop: true});
+  if (status === 404) throw new Trouble('Репозиторий или ветка не найдены, или у токена нет к ним доступа', status, {stop: true});
+  if (status >= 500) throw new Trouble('GitHub временно не отвечает', status, {stop: true, wait: 60});
+  throw new Trouble(`GitHub ответил ${status}${said ? ': ' + said.slice(0, 120) : ''}`, status);
+}
+const enc = encodeURIComponent;
+const repoUrl = () => `/repos/${enc(access.owner)}/${enc(access.repo)}`;
+const fileUrl = path => `${repoUrl()}/contents/${path.split('/').map(enc).join('/')}`;
+const refPart = () => `?ref=${enc(access.branch)}`;
+
+const toBase64 = bytes => new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => fail(r.error); r.readAsDataURL(new Blob([bytes])); });
+const fromBase64 = text => new TextDecoder().decode(Uint8Array.from(atob(text.replace(/\s/g, '')), c => c.charCodeAt(0)));
+/** Такой же номер, какой git даёт содержимому файла. */
+async function gitSha(bytes) {
+  const head = new TextEncoder().encode(`blob ${bytes.byteLength}\0`), all = new Uint8Array(head.length + bytes.byteLength);
+  all.set(head); all.set(new Uint8Array(bytes), head.length);
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-1', all))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Ракурс в имени файла: косой черты и пробелов там быть не может. */
+const tagInName = tag => tag.replace(/\s*\/\s*/g, '-');
+const tagOf = name => { const part = name.match(/^[^_]+_[^_]+_(.+)_\d+\.\w+$/)?.[1]; return TAGS.find(tag => tagInName(tag) === part); };
+const folderOf = item => `chunks/${item.chunk}/${item.building}`;
+const isPhoto = path => /^chunks\/[A-F][1-6]\/[^/]+\/[^/]+\.(jpe?g|png|webp|heic)$/i.test(path);
+function nextName(item) {
+  const start = `${item.chunk}_${item.building}_${tagInName(item.tag)}_`, names = remote.files.map(path => path.slice(path.lastIndexOf('/') + 1));
+  for (const other of queue.values()) if (other.name) names.push(other.name);
+  const last = names.filter(name => name.startsWith(start)).reduce((most, name) => Math.max(most, parseInt(name.slice(start.length), 10) || 0), 0);
+  return `${start}${String(last + 1).padStart(2, '0')}.${item.ext || 'jpg'}`;
+}
+function addRemote(path) {
+  fresh.set(path, Date.now());
+  if (!remote.files.includes(path)) remote.files.push(path);
+  save('photo.remote', remote);
+}
+async function putPhoto(item) {
+  const bytes = await bytesOf(item);
+  if (!bytes) throw new Trouble('Картинка пропала из памяти телефона', 0);
+  const content = await toBase64(bytes);
+  for (let attempt = 0; ; attempt++) {
+    // Имя записывается до отправки: если ответ потеряется, повтор попадёт в тот же файл, а не заведёт второй.
+    if (!item.name) { item.name = nextName(item); item.where = repoName(); await change(item); }
+    const path = `${folderOf(item)}/${item.name}`;
+    try {
+      await api('PUT', fileUrl(path), {message: `${item.chunk} ${item.building}: ${item.tag}`, content, branch: access.branch}, 150);
+      return path;
+    } catch (error) {
+      if (attempt >= 5 || ![409, 422].includes(error.status)) throw error;
+      if (error.status === 409) { await sleep(400 * 2 ** attempt); continue; }
+      // 422: файл с таким именем уже есть. Или это наш же, ответ на который не дошёл, или чужой: тогда берётся следующий номер.
+      const there = await api('GET', fileUrl(folderOf(item)) + refPart()).catch(e => { if (e.status === 404) return []; throw e; });
+      const same = there.find(file => file.name === item.name);
+      if (!same) throw error;
+      if (same.sha === await gitSha(bytes)) return path;
+      for (const file of there) if (isPhoto(file.path)) addRemote(file.path);
+      item.name = '';
+    }
+  }
+}
+const emptyMeta = id => ({sha: undefined, doc: {chunk: id, photos: [], done: {}}});
+async function readMeta(id) {
+  const path = `chunks/${id}/meta.json`;
+  let file;
+  try { file = await api('GET', fileUrl(path) + refPart()); } catch (error) { if (error.status !== 404) throw error; return emptyMeta(id); }
+  if (!file.content) file = {...await api('GET', `${repoUrl()}/git/blobs/${file.sha}`), sha: file.sha};
+  return {sha: file.sha, doc: parseMeta(fromBase64(file.content), path)};
+}
+function parseMeta(text, path) {
+  let doc;
+  try { doc = JSON.parse(text); } catch { /* ниже */ }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.photos && !Array.isArray(doc.photos)) throw new Trouble(`${path} повреждён, его нужно поправить на GitHub`, 0);
+  return {...doc, photos: doc.photos || [], done: doc.done || {}};
+}
+/** Дописывает в meta.json чанка всё, что для него накопилось, одной записью. */
+async function putMeta(id, items) {
+  for (let attempt = 0; ; attempt++) {
+    // Если в списке этого файла нет, он создаётся сразу. Появился только что: GitHub ответит 422, и он будет прочитан.
+    const {sha, doc} = !attempt && remote.time && !remote.meta[id] ? emptyMeta(id) : await readMeta(id);
+    for (const item of items) {
+      if (item.type === 'done') { if (item.value) doc.done[item.building] = item.time; else delete doc.done[item.building]; continue; }
+      const {building, tag, name: file, time, note, gps, map_xz, heading_deg, width, height, stamp} = item;
+      const record = {file, chunk: id, building, tag, time, note, gps, map_xz, heading_deg, width, height, stamp}, old = doc.photos.findIndex(p => p.file === file);
+      if (old < 0) doc.photos.push(record); else doc.photos[old] = record;
+    }
+    try {
+      const content = await toBase64(new TextEncoder().encode(JSON.stringify(doc, null, 1) + '\n'));
+      const answer = await api('PUT', fileUrl(`chunks/${id}/meta.json`), {message: `${id}: meta.json`, content, branch: access.branch, ...(sha && {sha})});
+      remote.meta[id] = {sha: answer.content.sha, done: doc.done, time: Date.now()};
+      save('photo.remote', remote);
+      return;
+    } catch (error) {
+      // Файл успел поменяться: перечитать и дописать заново.
+      if (attempt >= 5 || ![409, 422].includes(error.status)) throw error;
+      await sleep(400 * 2 ** attempt);
+    }
+  }
+}
+
+let sending = '', again = false, retry = 0, trouble = '', notBefore = 0;
+/** Отправляет очередь. byHand: нажали кнопку, пробуем и то, на чём раньше споткнулись. */
+async function flush(byHand = false) {
+  if (!queue.size) return;
+  if (!isReady()) { if (byHand) openSettings(); return; }
+  if (sending) { again = true; return; }
+  clearTimeout(retry);
+  const pause = notBefore - Date.now();
+  if (pause > 0) {
+    retry = setTimeout(flush, pause + 300);
+    if (byHand) toast(`GitHub просит подождать ещё ${Math.max(1, Math.round(pause / 60e3))} мин. Потом всё уйдёт само`);
+    return;
+  }
+  sending = 'Отправляю…'; refresh();
+  try {
+    await alone('photo-queue', async lock => {
+      if (lock !== null) { await sendAll(byHand); return; }
+      trouble = 'Очередь отправляет другая вкладка'; again = false; retry = setTimeout(flush, 5000);
+    });
+  } catch (error) { trouble = error.message; }
+  sending = ''; refresh();
+  if (again && !trouble) flush();
+}
+let privacy = {of: '', isPrivate: false};
+/** Фото уходят только в приватный репозиторий. Проверяется при каждом открытии страницы и после смены настроек. */
+async function checkPrivacy() {
+  if (privacy.of === repoName() && privacy.isPrivate) return;
+  privacy = {of: repoName(), isPrivate: (await api('GET', repoUrl())).private === true};
+  if (!privacy.isPrivate) throw new Trouble('Репозиторий публичный, поэтому фото не отправляются. Сделайте его приватным', 0, {stop: true});
+}
+async function sendAll(byHand) {
+  let stop = null, sent = 0;
+  const before = trouble, failed = async (error, items) => { if (error.stop) { stop = error; return; } for (const item of items) { item.error = error.message; await change(item); } };
+  await readQueue().catch(() => {});   // без памяти телефона очередь живёт только на этой странице
+  for (const item of queue.values()) {
+    if (byHand) item.error = '';
+    if (item.isLoose) await store(item);
+  }
+  trouble = '';
+  try { await checkPrivacy(); } catch (error) { stop = error; }
+  // Репозиторий сменили на полпути: в новом нужны и само фото, и запись о нём. Но только если он есть, а не опечатка в имени.
+  if (!stop) for (const item of queue.values()) if (item.where && item.where !== repoName()) { Object.assign(item, {name: '', where: '', uploaded: false}); await change(item); }
+  while (!stop) {
+    again = false;
+    for (const item of [...queue.values()]) if (item.raw && !item.error) try { await develop(item); } catch (error) { await failed(error, [item]); toast(error.message); }
+    const photos = [...queue.values()].filter(item => item.type === 'photo' && !item.raw && !item.uploaded && !item.error);
+    for (const [i, item] of photos.entries()) {
+      sending = `Отправляю фото ${i + 1} из ${photos.length}…`; refresh();
+      try { addRemote(await putPhoto(item)); item.uploaded = true; await change(item); sent++; } catch (error) { await failed(error, [item]); }
+      refresh();
+      if (stop) break;
+    }
+    const byChunk = new Map();
+    for (const item of queue.values()) if ((item.uploaded || item.type === 'done') && !item.error) byChunk.set(item.chunk, [...byChunk.get(item.chunk) || [], item]);
+    for (const [id, items] of byChunk) {
+      if (stop) break;
+      sending = `Записываю meta.json чанка ${id}…`; refresh();
+      try { await putMeta(id, items); for (const item of items) await drop(item); } catch (error) { await failed(error, items); }
+    }
+    if (!again) break;
+  }
+  if (stop) {
+    trouble = stop.message;
+    if (stop.wait) retry = setTimeout(flush, stop.wait * 1000);
+    if (stop.wait && stop.status && stop.status < 500) notBefore = Date.now() + stop.wait * 1000;
+    if (byHand || before !== trouble) toast(`${trouble}. Всё цело и лежит в очереди`);
+  } else if (queue.size) { trouble = [...queue.values()].find(item => item.error)?.error || ''; if (trouble) toast(trouble); }
+  else if (sent) toast(`Отправлено: ${sent} фото`);
+}
+let syncing = false, syncAgain = false;
+const readDone = new Map();      // уже прочитанные meta.json: номер содержимого -> отметки «Готово»
+/** Читает из репозитория, что уже снято. */
+async function sync(byHand = false) {
+  if (!isReady()) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; if (byHand) $('synced').textContent = 'Читаю список…';
+  const asked = access;
+  try {
+    let list = [];
+    // 409: репозиторий ещё пустой.
+    try { list = (await api('GET', `${repoUrl()}/git/trees/${enc(access.branch)}?recursive=1`)).tree; } catch (error) { if (error.status !== 409) throw error; }
+    const meta = {};
+    await Promise.all(list.map(async ({path, sha}) => {
+      const id = path.match(/^chunks\/([A-F][1-6])\/meta\.json$/)?.[1];
+      if (!id) return;
+      if (remote.meta[id]?.sha === sha) { meta[id] = remote.meta[id]; return; }
+      try {
+        if (!readDone.has(sha)) readDone.set(sha, parseMeta(fromBase64((await api('GET', `${repoUrl()}/git/blobs/${sha}`)).content), path).done);
+        meta[id] = {sha, done: readDone.get(sha)};
+      } catch (error) { if (error.stop) throw error; toast(error.message); }
+    }));
+    if (access === asked) {
+      // Отправленное, пока мы читали или чуть раньше, могло в этот список не попасть: у себя мы знаем точнее.
+      for (const id in remote.meta) if (Date.now() - (remote.meta[id].time || 0) < FRESH) meta[id] = remote.meta[id];
+      const files = new Set(list.map(file => file.path).filter(isPhoto));
+      for (const [path, time] of fresh) if (Date.now() - time < FRESH) files.add(path); else fresh.delete(path);
+      remote = {of: repoName(), files: [...files], meta, time: Date.now()};
+      save('photo.remote', remote);
+      if (trouble && !queue.size) trouble = '';
+    }
+  } catch (error) {
+    if (access === asked) { if (byHand) toast(error.message); else if (error.status) trouble = error.message; }
+  } finally { syncing = false; refresh(); }
+  if (syncAgain || access !== asked) { syncAgain = false; await sync(byHand); }
+}
+async function check() {
+  // Последний запрос кладёт в хранилище два байта без имени: GitHub примет их, только если токену разрешено Contents: Read and write. Среди файлов ничего не появится.
+  const info = await api('GET', repoUrl());
+  try { await api('GET', `${repoUrl()}/branches/${enc(access.branch)}`); } catch (error) {
+    if (error.status !== 404) throw error;
+    throw new Trouble(info.default_branch !== access.branch ? `Ветки ${access.branch} нет. Основная ветка здесь: ${info.default_branch}` : `Репозиторий пуст. Создайте в нём файл README на GitHub, и появится ветка ${access.branch}`, 404);
+  }
+  await api('POST', `${repoUrl()}/git/blobs`, {content: 'ok', encoding: 'utf-8'});
+  privacy = {of: repoName(), isPrivate: info.private === true};
+  return privacy.isPrivate;
+}
+
+// --- Окна и кнопки -----------------------------------------------------------------------------
+
+let toastTimer = 0;
+function toast(text, picture) {
+  const box = $('toast');
+  box.replaceChildren();
+  if (picture) {
+    const image = new Image();
+    image.alt = ''; image.src = URL.createObjectURL(picture);
+    image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
+    box.append(image);
+  }
+  box.append(Object.assign(document.createElement('span'), {textContent: text}));
+  // Открытое окно лежит поверх всей страницы, сообщение должно быть внутри него.
+  (document.querySelector('dialog[open]') || document.body).append(box);
+  box.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidden = true; }, 2600 + text.length * 35);
+}
+function drawQueue() {
+  const n = queue.size, button = $('send');
+  button.hidden = !n && !trouble;
+  button.replaceChildren(sending || (n ? `Доотправить очередь (${n})` : 'Нет связи с GitHub'));
+  const why = [...queue.values()].some(item => item.isLoose && item.type === 'photo') && !isBusy ? LOOSE : sending ? '' : trouble || (n && !isReady() ? 'Сначала настройте GitHub' : '');
+  if (why) button.append(Object.assign(document.createElement('small'), {textContent: why}));
+}
+function drawWaiting() {
+  $('waiting-note').textContent = queue.size ? [...queue.values()].some(item => item.isLoose) ? LOOSE + ', пока очередь не уйдёт.' : 'Эти фото и отметки ещё не на GitHub. Они лежат в памяти телефона.' : 'Пусто: всё отправлено.';
+  $('waiting').replaceChildren(...[...queue.values()].map(item => {
+    const row = document.createElement('li'), text = document.createElement('span'), button = document.createElement('button');
+    text.textContent = `${item.chunk} | ${item.building} | ${item.type === 'done' ? (item.value ? 'Готово' : 'снять «Готово»') : item.tag}`;
+    if (item.error) text.append(Object.assign(document.createElement('small'), {textContent: item.error}));
+    button.textContent = 'Удалить'; button.hidden = !!sending;
+    button.onclick = async () => {
+      if (sending || !confirm(item.type === 'photo' && !item.uploaded ? 'Удалить это фото? Оно ещё не отправлено, другой копии может не быть.' : 'Убрать эту запись из очереди?')) return;
+      await drop(item); refresh();
+    };
+    row.append(text, button);
+    return row;
+  }));
+  $('synced').textContent = syncing ? 'Читаю список…' : remote.time ? `В репозитории ${remote.files.length} фото. Проверено ${new Date(remote.time).toLocaleString('ru', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'})}` : 'Список ещё не читали.';
+}
+function openSettings() {
+  for (const name of ['owner', 'repo', 'branch', 'token']) $(name).value = (pending || access)[name] || '';
+  $('answer').hidden = true;
+  drawWaiting(); $('settings').showModal();
+}
+function answer(text, kind = '') { Object.assign($('answer'), {textContent: text, hidden: false}); $('answer').dataset.kind = kind; }
+function typedSettings() {
+  const typed = Object.fromEntries(['owner', 'repo', 'branch', 'token'].map(name => [name, $(name).value.trim()]));
+  typed.branch ||= 'main';
+  return typed;
+}
+/** false: ничего не поменялось. */
+function takeSettings(typed) {
+  if (Object.keys(typed).every(name => typed[name] === access[name])) return false;
+  access = typed; save('photo.github', access); trouble = '';
+  if (remote.of !== repoName()) { remote = emptyRemote(); fresh.clear(); save('photo.remote', remote); }
+  return true;
+}
+$('gear').onclick = openSettings;
+// Токен GitHub показывает один раз: окно закрыли без проверки, а он всё равно сохранён.
+let pending = null, pendingTimer = 0;   // новые настройки ждут, пока уйдёт то, что уже отправляется
+function applyPending() {
+  clearTimeout(pendingTimer);
+  if (!pending) return;
+  if (sending) { pendingTimer = setTimeout(applyPending, 300); return; }
+  const typed = pending;
+  pending = null;
+  if (takeSettings(typed)) { refresh(); sync().then(() => flush()); }
+}
+$('settings').addEventListener('close', () => { pending = typedSettings(); save('photo.github', pending); applyPending(); });
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if (sending) { answer('Подождите, пока уйдёт очередь'); return; }
+  const typed = typedSettings();
+  $('branch').value = typed.branch;
+  pending = null; takeSettings(typed);
+  if (!isReady()) { answer(access.owner && access.repo ? 'Вставьте токен, он начинается с github_pat_' : 'Заполните Owner и Repo', 'bad'); refresh(); return; }
+  answer('Проверяю…'); $('check').disabled = true;
+  try {
+    const isPrivate = await check();
+    answer(isPrivate ? 'Связь есть. Репозиторий приватный, запись разрешена.' : 'Связь есть, но репозиторий публичный: фото увидели бы все, поэтому они не отправляются. Сделайте его приватным на GitHub (Settings, внизу Change visibility) и проверьте снова.', isPrivate ? 'good' : 'bad');
+    sync().then(() => { if (isPrivate) flush(true); });
+  } catch (error) { answer(error.message, 'bad'); } finally { $('check').disabled = false; refresh(); }
+};
+$('sync').onclick = () => isReady() ? sync(true).then(drawWaiting) : answer(access.owner && access.repo ? 'Вставьте токен, он начинается с github_pat_' : 'Заполните Owner и Repo', 'bad');
+$('send').onclick = () => queue.size ? flush(true) : isReady() ? sync(true) : openSettings();
+$('pick').onclick = () => { if (data) { drawList(); $('list').showModal(); } };
+$('whole').onclick = () => { $('list').close(); closeCard(); chunk = ''; follow(false); remember(); refresh(); showWhole(); };
+$('card-close').onclick = closeCard;
+$('ready').onclick = async () => {
+  const b = buildings.get(building), value = !status(b.id).done;
+  // Уже идущую отправку не трогаем: новая отметка просто встанет после неё.
+  if (!sending) for (const item of [...queue.values()]) if (item.type === 'done' && item.building === b.id) await drop(item);
+  await keep({type: 'done', chunk: b.chunk, building: b.id, value, time: new Date().toISOString(), error: ''});
+  refresh(); flush();
+};
+for (const dialog of document.querySelectorAll('dialog')) {
+  dialog.querySelector('[data-close]').onclick = () => dialog.close();
+  dialog.addEventListener('click', e => {
+    // Поля самого окна тоже считаются окном: закрывает только нажатие снаружи.
+    const {left, right, top, bottom} = dialog.getBoundingClientRect();
+    if (e.target === dialog && (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom)) dialog.close();
+  });
+}
+for (const [i, tag] of TAGS.entries()) {
+  const label = document.createElement('label'), input = Object.assign(document.createElement('input'), {type: 'radio', name: 'tag', value: tag});
+  input.checked = tag === load('photo.tag', TAGS[0]) || !i;
+  input.onchange = () => save('photo.tag', tag);
+  label.append(input, Object.assign(document.createElement('span'), {textContent: tag}), document.createElement('i'));
+  $('tags').append(label);
+}
+const tagNow = () => document.querySelector('#tags :checked').value;
+$('stamp').checked = load('photo.stamp', true);
+$('stamp').onchange = () => save('photo.stamp', $('stamp').checked);
+$('note').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+// Пока открыта камера, телефон может выгрузить страницу, и снимок до неё не дойдёт. Тогда об этом надо хотя бы сказать.
+const cameraOpen = value => { try { sessionStorage.setItem('photo.camera', value); } catch { /* не страшно */ } };
+$('camera').onclick = () => cameraOpen(Date.now());
+$('camera').oncancel = () => cameraOpen('');
+$('camera').onchange = e => { takeFiles(e.target, true); cameraOpen(''); };
+$('gallery').onchange = e => takeFiles(e.target, false);
+
+// --- Запуск ------------------------------------------------------------------------------------
+
+addEventListener('resize', resize);
+addEventListener('online', () => { trouble = ''; flush(); sync(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  startGps(); flush();
+  if (Date.now() - remote.time > 60e3) sync();
+});
+async function start() {
+  resize();
+  let json;
+  try { json = await (await fetch('map_data.json')).json(); }
+  catch { $('pick-title').textContent = 'Карта не загрузилась'; $('pick-note').textContent = 'Нужен интернет и файл map_data.json'; return; }
+  prepare(json);
+  const {streets, map, rotation_ccw_deg} = json.meta;
+  for (const side in streets) $('side-' + side).textContent = streets[side];
+  const north = -rotation_ccw_deg * Math.PI / 180;
+  $('needle').setAttribute('transform', `rotate(${-rotation_ccw_deg})`);
+  $('letter').setAttribute('x', Math.sin(north) * 16); $('letter').setAttribute('y', -Math.cos(north) * 16 + 3.5);
+  $('version').textContent = `Карта ${map.slice(0, 8)}: ${json.chunks.length} чанков, ${json.buildings.length} строений. Данные: участники OpenStreetMap (ODbL), Overture Maps.`;
+  $('grid').append(...json.chunks.map(c => {
+    const button = Object.assign(document.createElement('button'), {className: 'id', onclick: () => { $('list').close(); openChunk(c.id); }});
+    button.dataset.id = c.id; button.append(c.id, document.createElement('small'));
+    return button;
+  }));
+  try { await readQueue(); navigator.storage?.persist?.().catch(() => {}); }
+  catch { toast('Память браузера закрыта: не закрывайте страницу, пока фото не уйдут'); }
+  count();
+  Object.assign(view, {x: 0, z: 0, k: wholeZoom()}); limit(view);
+  let place = {};
+  try { place = JSON.parse(sessionStorage.getItem('photo.place')) || {}; } catch { /* начнём сначала */ }
+  // iPhone иногда перезагружает страницу после камеры: возвращаемся к тому же строению.
+  if (chunks.has(place.chunk)) { chunk = place.chunk; refresh(); showChunk(chunk); } else { refresh(); showWhole(); }
+  if (buildings.has(place.building)) openBuilding(place.building);
+  let left = 0;
+  try { left = Number(sessionStorage.getItem('photo.camera')); } catch { /* не страшно */ }
+  if (Date.now() - left < 300e3) { cameraOpen(''); setTimeout(() => alert('Телефон перезагрузил страницу, пока была открыта камера. Последнее фото могло не сохраниться, проверьте.'), 700); }
+  startGps();
+  startCompass();
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+  await sync(); flush();
+}
+start();
+</script>
+</body>
+</html>
