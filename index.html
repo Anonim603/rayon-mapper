@@ -187,7 +187,7 @@ dialog header { display: flex; align-items: center; margin-bottom: 12px; }
   <p class="side" id="side-top"></p>
   <div class="frame"><p class="side tall left" id="side-left"></p><div id="grid"></div><p class="side tall" id="side-right"></p></div>
   <p class="side" id="side-bottom"></p>
-  <ul class="legend"><li><span class="mark"></span>Фото ещё нет</li><li><span class="mark" data-state="1"></span>1–2 фото</li><li><span class="mark" data-state="2"></span>3 фото и больше или отмечено «Готово»</li></ul>
+  <ul class="legend"><li><span class="mark"></span>Фото ещё нет</li><li><span class="mark" data-state="1"></span>1–2 фото</li><li><span class="mark" data-state="2"></span>3 фото и больше или отмечено «Готово»</li><li><svg width="16" height="22" viewBox="-8 -29 16 36" aria-hidden="true"><path d="M-1.6 0v-17H-6L0-27l6 10H1.6V0z"/><circle r="5.5"/></svg>Отсюда снято, стрелка: куда смотрела камера</li></ul>
   <button class="action wide" id="whole">Показать всю карту</button>
 </dialog>
 
@@ -451,6 +451,7 @@ function draw() {
   const taken = [];
   drawChunkNames(taken, at);
   drawStreets(taken, left, high, right, low);
+  drawShots(at);
   drawIds(seen, taken, at);
   drawMe(at);
 }
@@ -536,6 +537,26 @@ function drawIds(seen, taken, at) {
     }
   }
 }
+/** Точки, откуда уже снято, и куда смотрела камера. Открыто строение: его точки чёрные, остальные бледные. */
+function drawShots(at) {
+  if (view.k < CHUNK_ZOOM) return;
+  const mine = shot => building ? shot.id === building : !chunk || buildings.get(shot.id)?.chunk === chunk;
+  for (const shot of [...shots].sort((a, b) => mine(a) - mine(b))) {
+    const [x, y] = at(shot.x, shot.z);
+    if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue;
+    ctx.save(); ctx.translate(x, y); ctx.globalAlpha = mine(shot) ? 1 : .3;
+    ctx.fillStyle = COLORS.ink; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
+    if (shot.way !== null) {
+      ctx.save(); ctx.rotate((shot.way - data.meta.rotation_ccw_deg) * Math.PI / 180);
+      ctx.beginPath(); ctx.moveTo(-1.6, 0); ctx.lineTo(-1.6, -17); ctx.lineTo(-6, -17); ctx.lineTo(0, -27); ctx.lineTo(6, -17); ctx.lineTo(1.6, -17); ctx.lineTo(1.6, 0); ctx.closePath();
+      ctx.lineWidth = 3.5; ctx.stroke(); ctx.fill(); ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, 7); ctx.lineWidth = 3.5; ctx.stroke(); ctx.fill();
+    // Белая середина: фото ещё в телефоне, не на GitHub.
+    if (!shot.isSent) { ctx.beginPath(); ctx.arc(0, 0, 2.8, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); }
+    ctx.restore();
+  }
+}
 function drawMe(at) {
   if (!me) return;
   const [x, y] = at(me.x, me.z), isOld = Date.now() - me.time > 30e3;
@@ -599,6 +620,7 @@ function lift(e) {
   tap = null; trail = [];
 }
 canvas.addEventListener('pointerup', lift);
+canvas.addEventListener('click', () => startCompass());   // без взгляда снимок хуже, поэтому разрешение нужно до первого фото
 canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
@@ -676,18 +698,27 @@ function closeCard() {
 
 /** Сколько фото у строения и какого оно цвета: 0 серое, 1 жёлтое, 2 зелёное. */
 let known = new Map();
-const NOTHING = {sent: 0, waiting: 0, done: false, tags: {}, state: 0};
+let shots = [];                  // откуда снято: {id строения, x, z, way, isSent}
+const NOTHING = {sent: 0, waiting: 0, lost: 0, done: false, tags: {}, state: 0};
 const status = id => known.get(id) || NOTHING;
 function count() {
   known = new Map();
-  const get = id => { if (!known.has(id)) known.set(id, {sent: 0, waiting: 0, done: false, tags: {}, state: 0}); return known.get(id); };
+  const get = id => { if (!known.has(id)) known.set(id, {sent: 0, waiting: 0, lost: 0, done: false, tags: {}, state: 0}); return known.get(id); };
   for (const path of remote.files) {
     const [, , id, name] = path.split('/'), one = get(id), tag = tagOf(name);
     one.sent++; if (tag) one.tags[tag] = (one.tags[tag] || 0) + 1;
   }
-  for (const meta of Object.values(remote.meta)) for (const id in meta.done) get(id).done = true;
-  for (const item of queue.values()) {
+  const there = new Set(remote.files);
+  shots = [];
+  const addShot = (id, at, way, isSent) => { if (at) shots.push({id, x: at[0], z: at[1], way, isSent}); else get(id).lost++; };
+  for (const [name, meta] of Object.entries(remote.meta)) {
+    for (const id in meta.done) get(id).done = true;
+    // Фото могли удалить на GitHub, а запись о нём осталась: такой точки уже нет.
+    for (const shot of meta.shots || []) if (there.has(`chunks/${name}/${shot.id}/${shot.file}`)) addShot(shot.id, shot.at, shot.way, true);
+  }
+  for (const item of inOrder()) {
     const one = get(item.building);
+    if (item.type === 'photo') addShot(item.building, item.map_xz, item.heading_deg, item.uploaded);
     if (item.type === 'done') one.done = item.value;
     else if (!item.uploaded) { one.waiting++; one.tags[item.tag] = (one.tags[item.tag] || 0) + 1; }
   }
@@ -716,7 +747,7 @@ function drawCard() {
   $('card-details').textContent = b.details;
   $('card-mark').dataset.state = one.state;
   $('card-photos').textContent = !isOurs ? 'Вне сетки чанков, снимать не нужно'
-    : (one.sent ? `Загружено ${one.sent} фото` : 'Фото ещё нет') + (one.waiting ? `, в очереди ${one.waiting}` : '');
+    : (one.sent ? `Загружено ${one.sent} фото` : 'Фото ещё нет') + (one.waiting ? `, в очереди ${one.waiting}` : '') + (one.lost ? `, без места ${one.lost}` : '');
   $('ready').setAttribute('aria-pressed', one.done);
   for (const id of ['ready', 'tags', 'note', 'stamp-row', 'shoot', 'card-mark']) $(id).hidden = !isOurs;
   for (const label of $('tags').children) label.lastElementChild.textContent = one.tags[label.firstElementChild.value] || '';
@@ -767,7 +798,7 @@ function goToMe(closer) {
   flyTo(me.x, me.z, closer ? Math.max(view.k, 7) : headed().k);   // новое место приходит и посреди полёта
 }
 $('locate').onclick = () => {
-  startCompass();
+  isRefused = false; startCompass();
   if (gpsTrouble || !watch) startGps();
   follow(true);
   if (me) goToMe(true); else toast(gpsTrouble || 'Ищу спутники…');
@@ -787,7 +818,28 @@ function turned(e) {
   if (way === null) return;
   const angle = (way + DECLINATION) * Math.PI / 180, mix = compass && Date.now() - compass.time < 1000 ? .2 : 1;
   compass = {x: (compass?.x ?? 0) * (1 - mix) + Math.cos(angle) * mix, y: (compass?.y ?? 0) * (1 - mix) + Math.sin(angle) * mix, time: Date.now()};
+  if (compass.time - (poses.at(-1)?.time ?? 0) > 90) {
+    poses.push({time: compass.time, way: heading(), tilt: tiltFrom(e.beta, e.gamma)});
+    while (compass.time - poses[0].time > FIX_AGE) poses.shift();
+  }
   if (me) redraw();
+}
+/** Последние две минуты: куда смотрела камера телефона и с каким наклоном. */
+const poses = [];
+/** Наклон камеры, градусы: 0 ровно вперёд, больше ноля вверх, -90 в землю. null: неизвестно. */
+function tiltFrom(beta, gamma) {
+  if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return null;
+  return Math.asin(-Math.cos(beta * Math.PI / 180) * Math.cos(gamma * Math.PI / 180)) * 180 / Math.PI;
+}
+/** Как телефон держали в момент снимка. Пока открыта камера, датчики странице могут молчать, поэтому берётся ближайшее по времени
+    из того, что есть, а первого ответа после камеры мы немного ждём. pose_gap_s: на сколько секунд это расходится со снимком. */
+async function poseOf(file) {
+  const back = Date.now(), shot = file.lastModified <= back && back - file.lastModified < 90e3 ? file.lastModified : back;
+  const nearest = () => poses.reduce((best, pose) => !best || Math.abs(pose.time - shot) < Math.abs(best.time - shot) ? pose : best, null);
+  for (let i = 0; i < 16 && hasCompass && !(Math.abs((nearest()?.time ?? 0) - shot) < 1000) && !(poses.at(-1)?.time >= back); i++) await sleep(50);
+  const pose = nearest();
+  if (!pose || Math.abs(pose.time - shot) > FIX_AGE) return {heading_deg: null, tilt_deg: null, pose_gap_s: null};
+  return {heading_deg: pose.way === null ? null : Math.round(pose.way) % 360, tilt_deg: pose.tilt === null ? null : Math.round(pose.tilt), pose_gap_s: round(Math.abs(pose.time - shot) / 1000, 1)};
 }
 /** Телефон держат по-разному. Если он поднят, как при съёмке, важно, куда смотрит камера, а если лежит, то куда верх экрана. */
 function lookFrom(alpha, beta, gamma, screenTurn) {
@@ -801,12 +853,13 @@ function lookFrom(alpha, beta, gamma, screenTurn) {
   }
   return Math.atan2(e, n) * 180 / Math.PI;
 }
-let hasCompass = false;
+let hasCompass = false, isRefused = false;
 async function startCompass() {
-  if (hasCompass || typeof DeviceOrientationEvent === 'undefined') return;
+  if (hasCompass || isRefused || typeof DeviceOrientationEvent === 'undefined') return;
   // iPhone спрашивает разрешение, и только после нажатия. При запуске это сработает, если оно уже есть.
   if (DeviceOrientationEvent.requestPermission) {
-    try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') return; } catch { return; }
+    try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') { isRefused = true; return; } } catch { return; }
+    if (hasCompass) return;
   }
   hasCompass = true;
   addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', turned);
@@ -855,7 +908,7 @@ function readTiff(segment) {
       const degrees = (f, side, minus) => { const [d, m = 0, s = 0] = parts(f); return (d + m / 60 + s / 3600) * (side && text(side) === minus ? -1 : 1); };
       const lat = degrees(gps[2], gps[1], 'S'), lon = degrees(gps[4], gps[3], 'W');
       if (Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon)) result.gps = {lat, lon, accuracy: gps[31] ? parts(gps[31])[0] : null};
-      if (gps[17]) { const way = parts(gps[17])[0]; if (Number.isFinite(way)) result.way = way; }
+      if (gps[17]) { const way = parts(gps[17])[0]; if (Number.isFinite(way)) result.way = way + (gps[16] && text(gps[16]) === 'M' ? DECLINATION : 0); }
     }
   } catch { /* что прочиталось, то и есть */ }
   return result;
@@ -904,27 +957,26 @@ const round = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
 /** Где снято. С камеры место даёт телефон, а у фото из галереи оно только своё: сейчас мы можем быть уже дома. */
 function placeOf(exif, isCamera) {
   const isLive = isCamera && me && Date.now() - me.time < FIX_AGE, from = isLive ? me : exif.gps;
-  const way = isCamera && compass && Date.now() - compass.time < FIX_AGE ? Math.atan2(compass.y, compass.x) * 180 / Math.PI : exif.way;
-  const turn = way === null ? null : (Math.round(way) + 360) % 360;
-  if (!from) return {gps: null, map_xz: null, heading_deg: turn};
+  if (!from) return {gps: null, map_xz: null};
   const {x, z} = toMap(from.lat, from.lon);
-  return {gps: {lat: round(from.lat, 7), lon: round(from.lon, 7), accuracy_m: Number.isFinite(from.accuracy) ? round(from.accuracy, 1) : null, source: isLive ? 'phone' : 'exif'}, map_xz: [round(x, 2), round(z, 2)], heading_deg: turn};
+  return {gps: {lat: round(from.lat, 7), lon: round(from.lon, 7), accuracy_m: Number.isFinite(from.accuracy) ? round(from.accuracy, 1) : null, source: isLive ? 'phone' : 'exif'}, map_xz: [round(x, 2), round(z, 2)]};
 }
 const developing = new Set();
 /** Уменьшает фото и ставит штамп. Снимок уже лежит в очереди таким, каким пришёл: если телефон закроет страницу посреди работы,
-    она закончится в следующий раз. isLive: снято только что, поэтому место можно спросить у GPS. */
-async function develop(item, isLive = false) {
+    она закончится в следующий раз. look: снято только что, вот как держали телефон, а место можно спросить у GPS. */
+async function develop(item, look = null) {
   if (!item.raw || developing.has(item.key)) return;
   developing.add(item.key);
   try {
     // Пока одна вкладка готовит это фото, другая его не трогает.
     await alone('photo-' + item.key, async lock => {
       if (lock === null || !item.raw) return;
-      const original = await bytesOf(item), place = isLive && !item.gps && waitForPlace();
+      const original = await bytesOf(item), place = look && !item.gps && waitForPlace();
       if (!original) {
         if (await inBase('readonly', items => items.get(item.key))) throw new Error('Картинка пропала из памяти телефона');
         queue.delete(item.key); return;   // другая вкладка уже всё отправила
       }
+      if (look) { Object.assign(item, await look); await change(item); }   // до обработки: её телефон может и прервать
       let photo, ext = 'jpg', {stamp} = item;
       try { photo = await preparePhoto(original, item, stamp ? stampText(item.chunk, item.building, item.tag) : ''); } catch (error) {
         // Из галереи фото можно взять ещё раз. Снимок с камеры есть только здесь: он уйдёт как есть, без штампа.
@@ -934,7 +986,7 @@ async function develop(item, isLive = false) {
       }
       if (place) { await place; Object.assign(item, placeOf(NO_EXIF, true)); }
       const record = {...item, raw: false, stamp, ext, width: photo.width, height: photo.height, time: photo.exif.taken || item.time, ...(!item.gps && placeOf(photo.exif, false))};
-      record.heading_deg ??= item.heading_deg;
+      if (record.heading_deg === null && photo.exif.way !== null) record.heading_deg = (Math.round(photo.exif.way) + 360) % 360;
       delete record.isLoose;
       if (item.isLoose) bytesHere.set(item.key, photo.bytes);
       else {
@@ -963,17 +1015,18 @@ async function takeFiles(input, isCamera) {
   let kept = 0;
   try {
     for (const [i, file] of files.entries()) {
+      const look = isCamera ? poseOf(file) : null;   // сразу: через секунду телефон уже опустят
       if (files.length > 1) toast(`Готовлю фото ${i + 1} из ${files.length}…`);
       try {
         const item = {type: 'photo', ...shot, source: file.name, mime: file.type, time: new Date(isCamera ? Date.now() : file.lastModified || Date.now()).toISOString(),
-          ...placeOf(NO_EXIF, isCamera), width: 0, height: 0, name: '', where: '', uploaded: false, error: '', raw: true};
+          ...placeOf(NO_EXIF, isCamera), heading_deg: null, tilt_deg: null, pose_gap_s: null, width: 0, height: 0, name: '', where: '', uploaded: false, error: '', raw: true};
         await keep(item, await file.arrayBuffer());
         refresh();
-        await develop(item, isCamera);
+        await develop(item, look);
         kept++; refresh();
         const what = stampText(item.chunk, item.building, item.tag), bytes = await bytesOf(item), picture = bytes && new Blob([bytes], {type: 'image/jpeg'});
         toast(item.isLoose ? `${LOOSE}, пока фото не уйдёт на GitHub`
-          : `${what}: фото сохранено${item.stamp === shot.stamp ? '' : ' без штампа, телефон не смог его обработать'}${item.gps ? '' : ', без места съёмки'}, ${isReady() ? 'отправляю' : 'осталось настроить GitHub'}`, picture);
+          : `${what}: фото сохранено${item.stamp === shot.stamp ? '' : ' без штампа, телефон не смог его обработать'}${item.gps ? '' : ', без места съёмки'}${isCamera && item.heading_deg === null ? ', без направления взгляда' : ''}, ${isReady() ? 'отправляю' : 'осталось настроить GitHub'}`, picture);
       } catch (error) { failed.push(error.message || String(error)); }
     }
   } finally {
@@ -991,6 +1044,8 @@ async function takeFiles(input, isCamera) {
 
 /** Каждое фото сначала ложится сюда и уходит только после ответа GitHub: снимок с кнопки «Сфоткать» больше нигде не хранится. */
 const queue = new Map();         // ключ -> описание, сами картинки лежат отдельно
+/** По времени: другая вкладка могла добавить своё раньше нас, а решает последнее нажатие «Готово». */
+const inOrder = () => [...queue.values()].sort((a, b) => a.key - b.key);
 let base = null, lastKey = 0;
 const bytesHere = new Map();     // картинки, если IndexedDB недоступна
 
@@ -1167,6 +1222,9 @@ function parseMeta(text, path) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc) || doc.photos && !Array.isArray(doc.photos)) throw new Trouble(`${path} повреждён, его нужно поправить на GitHub`, 0);
   return {...doc, photos: doc.photos || [], done: doc.done || {}};
 }
+/** Из meta.json: отметки «Готово» и откуда снято. */
+const digest = doc => ({done: doc.done, shots: doc.photos.filter(p => p && typeof p.file === 'string' && typeof p.building === 'string').map(({file, building, map_xz, heading_deg}) =>
+  ({file, id: building, at: Array.isArray(map_xz) && map_xz.length === 2 && map_xz.every(Number.isFinite) ? map_xz : null, way: Number.isFinite(heading_deg) ? heading_deg : null}))});
 /** Дописывает в meta.json чанка всё, что для него накопилось, одной записью. */
 async function putMeta(id, items) {
   for (let attempt = 0; ; attempt++) {
@@ -1174,14 +1232,14 @@ async function putMeta(id, items) {
     const {sha, doc} = !attempt && remote.time && !remote.meta[id] ? emptyMeta(id) : await readMeta(id);
     for (const item of items) {
       if (item.type === 'done') { if (item.value) doc.done[item.building] = item.time; else delete doc.done[item.building]; continue; }
-      const {building, tag, name: file, time, note, gps, map_xz, heading_deg, width, height, stamp} = item;
-      const record = {file, chunk: id, building, tag, time, note, gps, map_xz, heading_deg, width, height, stamp}, old = doc.photos.findIndex(p => p.file === file);
+      const {building, tag, name: file, time, note, gps, map_xz, heading_deg, tilt_deg, pose_gap_s, width, height, stamp} = item;
+      const record = {file, chunk: id, building, tag, time, note, gps, map_xz, heading_deg, tilt_deg, pose_gap_s, width, height, stamp}, old = doc.photos.findIndex(p => p.file === file);
       if (old < 0) doc.photos.push(record); else doc.photos[old] = record;
     }
     try {
       const content = await toBase64(new TextEncoder().encode(JSON.stringify(doc, null, 1) + '\n'));
       const answer = await api('PUT', fileUrl(`chunks/${id}/meta.json`), {message: `${id}: meta.json`, content, branch: access.branch, ...(sha && {sha})});
-      remote.meta[id] = {sha: answer.content.sha, done: doc.done, time: Date.now()};
+      remote.meta[id] = {sha: answer.content.sha, ...digest(doc), time: Date.now()};
       save('photo.remote', remote);
       return;
     } catch (error) {
@@ -1245,7 +1303,7 @@ async function sendAll(byHand) {
       if (stop) break;
     }
     const byChunk = new Map();
-    for (const item of queue.values()) if ((item.uploaded || item.type === 'done') && !item.error) byChunk.set(item.chunk, [...byChunk.get(item.chunk) || [], item]);
+    for (const item of inOrder()) if ((item.uploaded || item.type === 'done') && !item.error) byChunk.set(item.chunk, [...byChunk.get(item.chunk) || [], item]);
     for (const [id, items] of byChunk) {
       if (stop) break;
       sending = `Записываю meta.json чанка ${id}…`; refresh();
@@ -1262,7 +1320,7 @@ async function sendAll(byHand) {
   else if (sent) toast(`Отправлено: ${sent} фото`);
 }
 let syncing = false, syncAgain = false;
-const readDone = new Map();      // уже прочитанные meta.json: номер содержимого -> отметки «Готово»
+const readBefore = new Map();    // уже прочитанные meta.json: номер содержимого -> digest
 /** Читает из репозитория, что уже снято. */
 async function sync(byHand = false) {
   if (!isReady()) return;
@@ -1277,10 +1335,10 @@ async function sync(byHand = false) {
     await Promise.all(list.map(async ({path, sha}) => {
       const id = path.match(/^chunks\/([A-F][1-6])\/meta\.json$/)?.[1];
       if (!id) return;
-      if (remote.meta[id]?.sha === sha) { meta[id] = remote.meta[id]; return; }
+      if (remote.meta[id]?.sha === sha && remote.meta[id].shots) { meta[id] = remote.meta[id]; return; }
       try {
-        if (!readDone.has(sha)) readDone.set(sha, parseMeta(fromBase64((await api('GET', `${repoUrl()}/git/blobs/${sha}`)).content), path).done);
-        meta[id] = {sha, done: readDone.get(sha)};
+        if (!readBefore.has(sha)) readBefore.set(sha, digest(parseMeta(fromBase64((await api('GET', `${repoUrl()}/git/blobs/${sha}`)).content), path)));
+        meta[id] = {sha, ...readBefore.get(sha)};
       } catch (error) { if (error.stop) throw error; toast(error.message); }
     }));
     if (access === asked) {
