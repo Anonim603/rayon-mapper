@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://api.github.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <!-- Номер версии вписывает publish.ps1: по нему открытая на телефоне страница узнаёт, что вышла новая. -->
-<meta name="edition" content="4e5f0dce">
+<meta name="edition" content="be0638d0">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14181d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -286,7 +286,7 @@ const FIX_AGE = 120e3;           // место съёмки годится, ес
 const FRESH = 180e3;             // только что отправленное GitHub может показать в списке не сразу
 const COLORS = {
   out: '#e4e8e1', ground: '#eff1eb', grass: '#d2e3c3', sand: '#ebe3cd', dirt: '#e4dac8', parking: '#dde1e5', yard: '#e2e6e9', path: '#e9e4d8',
-  terrace: '#e4e4e0', pitch: '#9fd0ab', playground: '#f0dfb4', tile: '#eadcc6', rubber: '#e2b6a6', court: '#9cc6dc', basalt: '#d2d1cf', place: ['#c8a779', '#7a5a2e'],
+  terrace: '#e4e4e0', pitch: '#9fd0ab', playground: '#f0dfb4', tile: '#eadcc6', rubber: '#e2b6a6', court: '#9cc6dc', basalt: '#d2d1cf', asphalt: '#ffffff', place: ['#c8a779', '#7a5a2e'],
   state: [['#b4bac1', '#3f4750'], ['#ffc928', '#5f4900'], ['#3fae63', '#0f4f27']], beyond: ['#d6dadd', '#a7aeb5'],
   ink: '#14181d', red: '#d61428', street: '#0a3296', me: '#1a73e8',
 };
@@ -369,7 +369,7 @@ function prepare(json) {
     }
     return {name: r.name, main: main.includes(r.name), steps};
   }).sort((a, b) => b.main - a.main);
-  const order = ['grass', 'sand', 'dirt', 'pitch', 'playground', 'yard', 'parking', 'terrace', 'tile', 'path', 'rubber', 'court', 'basalt'];
+  const order = ['grass', 'sand', 'dirt', 'pitch', 'playground', 'yard', 'parking', 'terrace', 'tile', 'path', 'rubber', 'court', 'basalt', 'asphalt'];
   const areas = json.areas.map(a => ({color: COLORS[a.kind], rank: order.indexOf(a.kind), path: toPath(a.poly, true)})).sort((a, b) => a.rank - b.rank);
   const walls = new Path2D(), hedges = new Path2D();
   for (const l of json.lines) (l.kind === 'hedge' ? hedges : walls).addPath(toPath(l.line));
