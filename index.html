@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://api.github.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <!-- Номер версии вписывает publish.ps1: по нему открытая на телефоне страница узнаёт, что вышла новая. -->
-<meta name="edition" content="8daafa3c">
+<meta name="edition" content="4e5f0dce">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14181d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -285,8 +285,8 @@ const DECLINATION = 6;           // магнитное склонение в Е�
 const FIX_AGE = 120e3;           // место съёмки годится, если GPS ответил не раньше
 const FRESH = 180e3;             // только что отправленное GitHub может показать в списке не сразу
 const COLORS = {
-  out: '#e4e8e1', ground: '#eff1eb', grass: '#d2e3c3', sand: '#ebe3cd', parking: '#dde1e5', yard: '#e2e6e9', path: '#e9e4d8',
-  terrace: '#e4e4e0', pitch: '#9fd0ab', playground: '#f0dfb4',
+  out: '#e4e8e1', ground: '#eff1eb', grass: '#d2e3c3', sand: '#ebe3cd', dirt: '#e4dac8', parking: '#dde1e5', yard: '#e2e6e9', path: '#e9e4d8',
+  terrace: '#e4e4e0', pitch: '#9fd0ab', playground: '#f0dfb4', tile: '#eadcc6', rubber: '#e2b6a6', court: '#9cc6dc', basalt: '#d2d1cf', place: ['#c8a779', '#7a5a2e'],
   state: [['#b4bac1', '#3f4750'], ['#ffc928', '#5f4900'], ['#3fae63', '#0f4f27']], beyond: ['#d6dadd', '#a7aeb5'],
   ink: '#14181d', red: '#d61428', street: '#0a3296', me: '#1a73e8',
 };
@@ -369,11 +369,13 @@ function prepare(json) {
     }
     return {name: r.name, main: main.includes(r.name), steps};
   }).sort((a, b) => b.main - a.main);
-  const order = ['grass', 'sand', 'pitch', 'playground', 'parking', 'yard', 'terrace', 'path'];
+  const order = ['grass', 'sand', 'dirt', 'pitch', 'playground', 'yard', 'parking', 'terrace', 'tile', 'path', 'rubber', 'court', 'basalt'];
   const areas = json.areas.map(a => ({color: COLORS[a.kind], rank: order.indexOf(a.kind), path: toPath(a.poly, true)})).sort((a, b) => a.rank - b.rank);
   const walls = new Path2D(), hedges = new Path2D();
   for (const l of json.lines) (l.kind === 'hedge' ? hedges : walls).addPath(toPath(l.line));
-  layers = {roads, names, areas, walls, hedges, stairs: json.stairs.map(s => ({w: s.w, path: toPath(s.line)}))};
+  // Предметы двора: беседки, игровой комплекс, воркаут. В старом файле карты их нет.
+  const places = (json.places || []).map(p => ({name: p.name, at: p.at, chunk: chunkAt(...p.at), path: p.poly && toPath(p.poly, true)}));
+  layers = {roads, names, areas, walls, hedges, places, stairs: json.stairs.map(s => ({w: s.w, path: toPath(s.line)}))};
 }
 function chunkAt(x, z) {
   const {square, chunk_size_m: side, rows, columns} = data.meta;
@@ -477,6 +479,8 @@ function draw() {
   ctx.lineWidth = Math.max(.35, 1.2 / k);
   ctx.strokeStyle = '#77716a'; ctx.stroke(layers.walls);
   ctx.strokeStyle = '#5c8f4a'; ctx.stroke(layers.hedges);
+  [ctx.fillStyle, ctx.strokeStyle] = COLORS.place; ctx.lineWidth = Math.max(.1, 1 / k);
+  for (const p of layers.places) if (p.path) { ctx.fill(p.path); ctx.stroke(p.path); }
 
   const seen = data.buildings.filter(isSeen);
   const paint = (b, wide) => {
@@ -511,6 +515,7 @@ function draw() {
   drawReach(at);
   drawShots(at);
   drawIds(seen, taken, at);
+  drawPlaces(taken, at);
   drawMe(at);
 }
 function write(text, x, y, color, halo = 3) {
@@ -592,6 +597,24 @@ function drawIds(seen, taken, at) {
         write(b.id, x, y, !b.chunk ? '#6a737c' : !chunk || isMine ? COLORS.ink : '#505a64');
         break places;
       }
+    }
+  }
+}
+/** Подписи во дворе: корт, беседка, детская площадка. Это ориентиры: номеров и фото у них нет, номера строений важнее. */
+function drawPlaces(taken, at) {
+  if (view.k < CHUNK_ZOOM) return;
+  ctx.font = `600 11.5px ${FONT}`;
+  for (const p of layers.places) {
+    if (!p.name) continue;
+    const [sx, y] = at(...p.at), w = ctx.measureText(p.name).width / 2 + 2;
+    if (sx < 0 || sx > W || y < 0 || y > H) continue;
+    const x = clamp(sx, w + 4, W - w - 4);   // у края экрана подпись сдвигается, а не обрезается
+    for (const dy of [0, 13, -13]) {
+      const box = [x - w, y + dy - 7, x + w, y + dy + 7];
+      if (taken.some(t => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1])) continue;
+      taken.push(box);
+      write(p.name, x, y + dy, !chunk || p.chunk === chunk ? '#5f4419' : '#8f7f66');
+      break;
     }
   }
 }
@@ -1848,7 +1871,9 @@ $('ready').onclick = async () => {
   const b = buildings.get(building), value = !status(b.id).done;
   // Уже идущую отправку не трогаем: новая отметка просто встанет после неё.
   const old = sending ? [] : [...queue.values()].filter(item => item.type === 'done' && item.building === b.id);
-  await keep({type: 'done', chunk: b.chunk, building: b.id, value, time: new Date().toISOString(), error: ''});
+  // Строение могло переехать в другой чанк, а отметка осталась в прежнем: снимается она везде, где записана.
+  const where = new Set([b.chunk, ...(value ? [] : Object.keys(remote.meta).filter(id => remote.meta[id].done?.[b.id]))]);
+  for (const id of where) await keep({type: 'done', chunk: id, building: b.id, value, time: new Date().toISOString(), error: ''});
   for (const item of old) await drop(item);
   refresh(); flush();
 };
